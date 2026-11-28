@@ -7,6 +7,8 @@ import { GradeRdPecasArmadura, calcularRdPorPeca } from './GradeRdPecasArmadura'
 import { determinarSlotsEquipamento } from '../services/inventarioService';
 import { loteDeCompra, custoDaCompra, LOTE_PROJETEIS, MAX_UNIDADES_PROJETEIS } from '../services/mercadoService';
 import { Coins, Weight, Shield, Swords, Sparkles, AlertCircle, CheckCircle2, Lock, Edit3, Trash2, Crosshair, Package } from 'lucide-react';
+import { camposDaCategoriaComum } from './mercado/camposMercadoComum';
+import { TABS_POR_SECAO } from './mercado/catalogoMercado';
 
 export interface ModalDetalhesCompraProps {
   isOpen: boolean;
@@ -121,6 +123,9 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
         )
     );
   const isArcano = item.categoria.startsWith('arcano_');
+  const camposComum = camposDaCategoriaComum(item.categoria);
+  const isMercadoComum = camposComum.length > 0;
+  const rotuloCategoriaComum = TABS_POR_SECAO.comum.find((tab) => tab.id === item.categoria)?.label ?? 'Mercado Comum';
   const ehBumerangue = item.categoria === 'mercado_ld' && (item.subcategoria === 'Bumerangue' || item.tipo === 'Bumerangue');
 
   const getNumeroPecas = (): number | string => {
@@ -534,7 +539,9 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
         {/* Grade de Atributos Técnicos com Nomes Padronizados e Alinhamento Coeso */}
         <div className="space-y-2.5">
           <h4 className="text-xs uppercase tracking-widest text-[#a88d61] font-cinzel font-semibold flex items-center gap-1.5">
-            {isArcano ? (
+            {isMercadoComum ? (
+              <Package size={14} className="text-[#a88d61]" />
+            ) : isArcano ? (
               <Sparkles size={14} className="text-[#a88d61]" />
             ) : isEscudo || isArmadura || item.categoria === 'mercado_escudos' ? (
               <Shield size={14} className="text-[#a88d61]" />
@@ -543,7 +550,7 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
             ) : (
               <Swords size={14} className="text-[#a88d61]" />
             )}
-            Atributos Técnicos do Equipamento {isArcano ? '(Mercado Arcano)' : isEscudo ? '(Escudo)' : isArmadura ? '(Armadura)' : ''}
+            {isMercadoComum ? `Atributos da Mercadoria (${rotuloCategoriaComum})` : `Atributos Técnicos do Equipamento ${isArcano ? '(Mercado Arcano)' : isEscudo ? '(Escudo)' : isArmadura ? '(Armadura)' : ''}`}
           </h4>
 
           {isArcano ? (
@@ -558,6 +565,24 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                   </span>
                 </div>
               ))}
+            </div>
+          ) : isMercadoComum ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+              {camposComum.filter((campo) => campo.chave !== 'efeito').map((campo) => (
+                <div key={String(campo.chave)} className="bg-[#120d09]/90 border border-[#3d2a1c] p-2.5 rounded flex flex-col justify-center min-h-[58px]">
+                  <span className="text-[#a88d61] block text-[10.5px] uppercase font-cinzel tracking-wider font-semibold">
+                    {campo.label}
+                  </span>
+                  <span className="text-[#e6ddc5] font-mono font-bold text-sm">
+                    {valorDetalhe(item[campo.chave])}
+                    {campo.unidade && valorDetalhe(item[campo.chave]) !== '-' ? ` ${campo.unidade}` : ''}
+                  </span>
+                </div>
+              ))}
+              <div className="bg-[#120d09]/90 border border-[#3d2a1c] p-2.5 rounded flex flex-col justify-center min-h-[58px]">
+                <span className="text-[#a88d61] block text-[10.5px] uppercase font-cinzel tracking-wider font-semibold">Preço</span>
+                <span className="text-[#e6ddc5] font-mono font-bold text-sm">{item.preco} Moedas</span>
+              </div>
             </div>
           ) : isEscudo ? (
             /* ATRIBUTOS EXCLUSIVOS DE ESCUDOS: Tipo | Peso | RD | Material | Preço */

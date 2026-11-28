@@ -40,6 +40,7 @@ import {
   Boxes
 } from 'lucide-react';
 import { CATEGORIAS_MERCADO_COMUM, SUBCATEGORIAS_POR_CATEGORIA } from './mercado/catalogoMercado';
+import { camposDaCategoriaComum } from './mercado/camposMercadoComum';
 
 export interface ModalCriarMercadoriaProps {
   isOpen: boolean;
@@ -199,6 +200,8 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
 
   // Campos específicos de Armas: Nome | Tipo | Peso | Dano | Material | Resistência | Efeito | Preço
   const [nome, setNome] = useState('');
+  // Campos próprios da categoria do Mercado Comum (exceto Nome, Peso, Efeitos e Preço).
+  const [camposComuns, setCamposComuns] = useState<Record<string, string>>({});
   const [peso, setPeso] = useState('2.5');
   const [dano, setDano] = useState('40');
   const [material, setMaterial] = useState('Aço Forjado & Empunhadura de Couro');
@@ -278,6 +281,13 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       setRm(itemParaEdicao.rm || '');
       setDependencia(itemParaEdicao.dependencia || '');
       setUso(itemParaEdicao.uso || '');
+      const valoresComuns: Record<string, string> = {};
+      for (const campo of camposDaCategoriaComum(itemParaEdicao.categoria)) {
+        if (campo.chave === 'peso' || campo.chave === 'efeito') continue;
+        const valor = itemParaEdicao[campo.chave];
+        if (valor !== undefined && valor !== null) valoresComuns[campo.chave] = String(valor);
+      }
+      setCamposComuns(valoresComuns);
 
       // Armaduras
       if (itemParaEdicao.categoria === 'mercado_armaduras') {
@@ -343,6 +353,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       // Criação de nova mercadoria: valores padrão limpos
       setSubcategoriaMercadoComum('todas');
       setNome('');
+      setCamposComuns({});
       setEfeito('');
       setInformacoes('');
       setImagemUrl('');
@@ -415,6 +426,19 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
 
   // RD por peça calculado em tempo real para pré-visualização e salvamento do Administrador
   const rdPorPecaCalculado = calcularRdPorPeca(Number(rdBase) || 0, pecas || subcategoriaArmadura);
+  const camposComum = camposDaCategoriaComum(categoriaSelecionada);
+
+  const valorDoCampoComum = (chave: keyof MercadoItem): string => {
+    if (chave === 'peso') return peso;
+    if (chave === 'efeito') return efeito;
+    return camposComuns[chave as string] ?? '';
+  };
+
+  const definirCampoComum = (chave: keyof MercadoItem, valor: string) => {
+    if (chave === 'peso') setPeso(valor);
+    else if (chave === 'efeito') setEfeito(valor);
+    else setCamposComuns((prev) => ({ ...prev, [chave]: valor }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -433,8 +457,11 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
 
     const isProjetil = categoriaSelecionada === 'mercado_progeteis';
     const projetilComPeso = isProjetil && subcategoriaProjetil === 'Projétil';
+    const isMercadoComum = CATEGORIAS_MERCADO_COMUM.includes(categoriaSelecionada);
+    const temPesoComum = camposComum.some((campo) => campo.chave === 'peso');
     const pesoNum = Number(peso);
-    if ((!isProjetil || projetilComPeso) && (isNaN(pesoNum) || pesoNum < 0)) {
+    const exigePeso = (!isProjetil || projetilComPeso) && (!isMercadoComum || temPesoComum);
+    if (exigePeso && (isNaN(pesoNum) || pesoNum < 0)) {
       setFormError('Informe um peso numérico válido.');
       return;
     }
@@ -442,7 +469,6 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
     const isArmadura = categoriaSelecionada === 'mercado_armaduras';
     const isLD = categoriaSelecionada === 'mercado_ld';
     const isEscudo = categoriaSelecionada === 'mercado_acessorios';
-    const isMercadoComum = CATEGORIAS_MERCADO_COMUM.includes(categoriaSelecionada);
     const isSubcategoriaMercadoComumValida =
       subcategoriaMercadoComum !== 'todas' &&
       SUBCATEGORIAS_POR_CATEGORIA[categoriaSelecionada]?.some((sub) => sub.id === subcategoriaMercadoComum);
@@ -462,6 +488,26 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       if (isNaN(resistNum) || resistNum < 0) {
         setFormError('Informe uma resistência válida.');
         return;
+      }
+    }
+
+    // Campos próprios da categoria: numéricos precisam ser número; o resto vai como texto.
+    const camposComunsDoItem: Record<string, string | number> = {};
+    const temEfeitoComum = camposComum.some((campo) => campo.chave === 'efeito');
+    for (const campo of camposComum) {
+      if (campo.chave === 'peso') continue; // o peso é gravado com as demais colunas tipadas
+      const bruto = valorDoCampoComum(campo.chave).trim();
+      if (!bruto) continue;
+      if (campo.tipo === 'numero') {
+        const numero = Number(bruto.replace(',', '.'));
+        if (!Number.isFinite(numero) || numero < 0) {
+          setFormError(`Informe um valor numérico válido em ${campo.label}.`);
+          return;
+        }
+        // `dano` é coluna de texto: grava sempre como string.
+        camposComunsDoItem[campo.chave] = campo.chave === 'dano' ? bruto : numero;
+      } else {
+        camposComunsDoItem[campo.chave] = bruto;
       }
     }
 
@@ -508,19 +554,18 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
         categoria: categoriaSelecionada,
         ...(isMercadoComum
           ? {
+              ...camposComunsDoItem,
               ...(isSubcategoriaMercadoComumValida
                 ? { tipo: subcategoriaMercadoComum, subcategoria: subcategoriaMercadoComum }
                 : {}),
-              peso: pesoNum,
-              material: material.trim() || undefined,
-              efeito: efeitoFormatado || undefined,
-              efeito_resumo: efeitoResumo || undefined,
+              peso: temPesoComum ? pesoNum : 0,
               preco: precoNum,
               is_epico: false,
               icone_tipo: iconeTipo || 'backpack',
               imagem_url: imagemUrl || undefined,
               informacoes: informacoes.trim() || undefined,
               descricao: informacoes.trim() || undefined,
+              ...(temEfeitoComum ? { efeito_resumo: efeitoResumo || undefined } : {}),
             }
           : isArcano
           ? {
@@ -950,18 +995,33 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
                   required
                 />
               </div>
-              <div className="space-y-1">
-                <label className="text-[10px] uppercase font-cinzel tracking-wider text-[#a88d61] font-semibold block flex items-center gap-1"><Weight size={11} /> Peso (kg) *</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={peso}
-                  onChange={(e) => setPeso(e.target.value)}
-                  min="0"
-                  className="w-full bg-[#120d09] border border-[#3d2a1c] focus:border-[#c5a059] rounded px-2.5 py-1.5 text-xs text-[#e6ddc5] placeholder:text-stone-600 font-mono outline-none transition-colors"
-                  required
-                />
-              </div>
+              {camposComum.map((campo) => (
+                <div
+                  key={String(campo.chave)}
+                  className={campo.tipo === 'textoLongo' ? 'col-span-1 sm:col-span-2 space-y-1' : 'space-y-1'}
+                >
+                  <label className="text-[10px] uppercase font-cinzel tracking-wider text-[#a88d61] font-semibold block">
+                    {campo.chave === 'peso' && <Weight size={11} className="inline mr-1" />}
+                    {campo.label}{campo.unidade ? ` (${campo.unidade})` : ''}{campo.chave === 'peso' ? ' *' : ''}
+                  </label>
+                  {campo.tipo === 'textoLongo' ? (
+                    <textarea
+                      value={valorDoCampoComum(campo.chave)}
+                      onChange={(e) => definirCampoComum(campo.chave, e.target.value)}
+                      rows={2}
+                      className="w-full bg-[#120d09] border border-[#3d2a1c] focus:border-[#c5a059] rounded px-2.5 py-1.5 text-xs text-[#e6ddc5] placeholder:text-stone-600 outline-none transition-colors resize-none"
+                    />
+                  ) : (
+                    <input
+                      type={campo.tipo === 'numero' ? 'number' : 'text'}
+                      {...(campo.tipo === 'numero' ? { min: 0, step: 'any' } : {})}
+                      value={valorDoCampoComum(campo.chave)}
+                      onChange={(e) => definirCampoComum(campo.chave, e.target.value)}
+                      className="w-full bg-[#120d09] border border-[#3d2a1c] focus:border-[#c5a059] rounded px-2.5 py-1.5 text-xs text-[#e6ddc5] placeholder:text-stone-600 outline-none transition-colors"
+                    />
+                  )}
+                </div>
+              ))}
               <div className="space-y-1">
                 <label className="text-[10px] uppercase font-cinzel tracking-wider text-[#a88d61] font-semibold block flex items-center gap-1"><Coins size={11} /> Preço (Moedas) *</label>
                 <input
@@ -971,24 +1031,6 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
                   min="1"
                   className="w-full bg-[#120d09] border border-[#3d2a1c] focus:border-[#c5a059] rounded px-2.5 py-1.5 text-xs text-[#e6ddc5] placeholder:text-stone-600 font-mono font-bold outline-none transition-colors"
                   required
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[10px] uppercase font-cinzel tracking-wider text-[#a88d61] font-semibold block">Material</label>
-                <input
-                  type="text"
-                  value={material}
-                  onChange={(e) => setMaterial(e.target.value)}
-                  className="w-full bg-[#120d09] border border-[#3d2a1c] focus:border-[#c5a059] rounded px-2.5 py-1.5 text-xs text-[#e6ddc5] placeholder:text-stone-600 outline-none transition-colors"
-                />
-              </div>
-              <div className="col-span-1 sm:col-span-2 space-y-1">
-                <label className="text-[10px] uppercase font-cinzel tracking-wider text-[#a88d61] font-semibold block">Efeito</label>
-                <textarea
-                  value={efeito}
-                  onChange={(e) => setEfeito(e.target.value)}
-                  rows={2}
-                  className="w-full bg-[#120d09] border border-[#3d2a1c] focus:border-[#c5a059] rounded px-2.5 py-1.5 text-xs text-[#e6ddc5] placeholder:text-stone-600 outline-none transition-colors resize-none"
                 />
               </div>
             </div>

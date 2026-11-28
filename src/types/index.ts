@@ -297,6 +297,21 @@ export interface MercadoItem {
   resist?: number;
   pecas?: string;
   imagem_url?: string;
+  toxidade?: number;
+  doses?: number;
+  dificuldade?: number;
+  colaterais?: string;
+  local?: string;
+  classe?: string;
+  funcao?: string;
+  qualidade?: number;
+  propriedade?: string;
+  bonus?: string;
+  saciedade?: number;
+  teor?: number;
+  vida?: number;
+  velocidade?: number;
+  nh?: number;
   rd_por_peca?: {
     elmo: number;
     gorjal: number;
