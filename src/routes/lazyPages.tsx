@@ -87,7 +87,10 @@ export function preloadRoute(path: string): Promise<void> {
     loaded = load();
     loadedRoutes.set(key, loaded);
   }
-  return loaded.then(() => undefined);
+  const pending = loaded;
+  return pending.then(() => undefined).catch(() => {
+    if (loadedRoutes.get(key) === pending) loadedRoutes.delete(key);
+  });
 }
 
 export async function preloadSiblingRoutes(path: string): Promise<void> {
