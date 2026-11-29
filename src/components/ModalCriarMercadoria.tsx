@@ -500,7 +500,8 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       if (!bruto) continue;
       if (campo.tipo === 'numero') {
         const numero = Number(bruto.replace(',', '.'));
-        if (!Number.isFinite(numero) || numero < 0) {
+        // Negativo é válido: a Toxidade, por exemplo, é negativa nas poções que a reduzem.
+        if (!Number.isFinite(numero)) {
           setFormError(`Informe um valor numérico válido em ${campo.label}.`);
           return;
         }
@@ -1014,7 +1015,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
                   ) : (
                     <input
                       type={campo.tipo === 'numero' ? 'number' : 'text'}
-                      {...(campo.tipo === 'numero' ? { min: 0, step: 'any' } : {})}
+                      {...(campo.tipo === 'numero' ? { step: 'any' } : {})}
                       value={valorDoCampoComum(campo.chave)}
                       onChange={(e) => definirCampoComum(campo.chave, e.target.value)}
                       className="w-full bg-[#120d09] border border-[#3d2a1c] focus:border-[#c5a059] rounded px-2.5 py-1.5 text-xs text-[#e6ddc5] placeholder:text-stone-600 outline-none transition-colors"
