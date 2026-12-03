@@ -310,7 +310,7 @@ export interface MercadoItem {
   saciedade?: number;
   teor?: number;
   vida?: number;
-  velocidade?: number;
+  velocidade?: string | number;
   nh?: number;
   rd_por_peca?: {
     elmo: number;

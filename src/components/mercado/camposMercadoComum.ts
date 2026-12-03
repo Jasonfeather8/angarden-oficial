@@ -83,10 +83,12 @@ export const CAMPOS_POR_CATEGORIA_COMUM: Partial<Record<CategoriaMercado, CampoM
     { chave: 'efeito', label: 'Efeito', tipo: 'textoLongo' },
   ],
   mercado_montarias: [
+    PESO,
     { chave: 'vida', label: 'Vida', tipo: 'numero' },
-    { chave: 'velocidade', label: 'Velocidade (Vel)', tipo: 'numero' },
+    // Desloc e Velocidade Máxima ficam no mesmo campo (ex.: "27m/s | 97km/h").
+    { chave: 'velocidade', label: 'Desloc / Vel. Máx', tipo: 'texto' },
     { chave: 'nh', label: 'NH', tipo: 'numero' },
-    { chave: 'dano', label: 'Dano', tipo: 'numero' },
+    { chave: 'dano', label: 'Dano', tipo: 'texto' },
   ],
   mercado_geral: [PESO, { chave: 'efeito', label: 'Efeito', tipo: 'textoLongo' }],
 };

@@ -172,6 +172,7 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
     { id: 'Javalis', label: 'Javalis' },
     { id: 'Alces', label: 'Alces' },
     { id: 'Aves', label: 'Aves' },
+    { id: 'Outros', label: 'Outros', desc: 'Montarias que não se encaixam nas demais' },
   ],
   mercado_geral: [{ id: 'todas', label: 'Todos os Itens' }],
   arsenal_epico: [
