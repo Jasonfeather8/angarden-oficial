@@ -75,6 +75,7 @@ export const CAMPOS_POR_CATEGORIA_COMUM: Partial<Record<CategoriaMercado, CampoM
     { chave: 'efeito', label: 'Efeitos', tipo: 'textoLongo' },
   ],
   mercado_comida: [
+    PESO,
     { chave: 'saciedade', label: 'Saciedade', tipo: 'numero' },
     { chave: 'efeito', label: 'Efeito', tipo: 'textoLongo' },
   ],

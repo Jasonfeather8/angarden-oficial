@@ -159,6 +159,7 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
     { id: 'Frutos do Mar', label: 'Frutos do Mar' },
     { id: 'Frutas', label: 'Frutas' },
     { id: 'Cardápios', label: 'Cardápios' },
+    { id: 'Outros', label: 'Outros', desc: 'Pães, queijos, ovos e preparos que não são pratos' },
   ],
   mercado_bebidas: [
     { id: 'todas', label: 'Todos os Itens' },
