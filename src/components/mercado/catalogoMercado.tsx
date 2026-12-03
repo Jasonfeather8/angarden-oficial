@@ -41,6 +41,9 @@ export interface TabMercado {
   descricao: string;
 }
 
+export const ID_TODOS = 'todos';
+export type CategoriaOuTodos = CategoriaMercado | typeof ID_TODOS;
+
 /** Categoria inicial de cada seção ao trocar de aba. */
 export const CATEGORIA_INICIAL_POR_SECAO: Record<SecaoMercado, CategoriaMercado> = {
   arsenal: 'mercado_armas',
@@ -455,6 +458,23 @@ export const TABS_POR_SECAO: Record<SecaoMercado, TabMercado[]> = {
 
 export const CATEGORIAS_MERCADO_COMUM: CategoriaMercado[] = TABS_POR_SECAO.comum.map((t) => t.id);
 
+export const TAB_TODOS_POR_SECAO: Record<SecaoMercado, { id: typeof ID_TODOS; label: string; descricao: string; icon: React.ReactNode }> = {
+  arsenal: { id: ID_TODOS, label: 'Todos', descricao: 'Todo o Arsenal', icon: <Boxes className="w-6 h-6" /> },
+  comum: { id: ID_TODOS, label: 'Todos', descricao: 'Todo o Mercado Comum', icon: <Boxes className="w-6 h-6" /> },
+  arcano: { id: ID_TODOS, label: 'Todos', descricao: 'Todo o Mercado Arcano', icon: <Boxes className="w-6 h-6" /> },
+  epico: { id: ID_TODOS, label: 'Todos', descricao: 'Todo o Arsenal Épico', icon: <Boxes className="w-6 h-6" /> },
+};
+
+export const categoriasDaSecao = (secao: SecaoMercado): CategoriaMercado[] =>
+  secao === 'epico' ? ['arsenal_epico'] : TABS_POR_SECAO[secao].map((tab) => tab.id);
+
+export const ROTULO_CURTO_POR_SECAO: Record<SecaoMercado, string> = {
+  arsenal: 'Arsenal',
+  comum: 'Mercado Comum',
+  arcano: 'Mercado Arcano',
+  epico: 'Arsenal Épico',
+};
+
 export const CABECALHO_POR_SECAO: Record<SecaoMercado, { titulo: string; subtitulo: string }> = {
   arsenal: {
     titulo: 'Arsenal & Equipamentos',
@@ -477,7 +497,7 @@ export const CABECALHO_POR_SECAO: Record<SecaoMercado, { titulo: string; subtitu
 /** Estética derivada da seção ativa e da categoria selecionada. */
 export function derivarThemeMode(
   secaoMercado: SecaoMercado,
-  activeCategory: CategoriaMercado
+  activeCategory: CategoriaOuTodos
 ): ThemeModeMercado {
   if (secaoMercado === 'epico' || activeCategory.startsWith('epico_') || activeCategory === 'arsenal_epico') {
     return 'epico';

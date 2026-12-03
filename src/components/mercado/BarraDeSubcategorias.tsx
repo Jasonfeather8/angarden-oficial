@@ -19,7 +19,7 @@ export const BarraDeSubcategorias: React.FC<BarraDeSubcategoriasProps> = ({
   rotuloCategoria,
   onSelecionar,
 }) => {
-  if (subcategorias.length === 0) return null;
+  if (subcategorias.length === 0 || (subcategorias.length === 1 && subcategorias[0].id === 'todas')) return null;
 
   return (
     <div className="space-y-2 bg-[#0c0806]/90 border border-[#5a4225] p-2.5 sm:p-3.5 rounded-xs shadow-[0_0_15px_rgba(0,0,0,0.7)]">
@@ -31,7 +31,7 @@ export const BarraDeSubcategorias: React.FC<BarraDeSubcategoriasProps> = ({
           </span>
         </div>
         <span className="text-[10px] sm:text-[11px] text-[#8c6b41] font-serif italic">
-          Filtre por especialidade de combate
+          Filtre por subcategoria
         </span>
       </div>
 

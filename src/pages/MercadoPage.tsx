@@ -92,16 +92,18 @@ export const MercadoPage: React.FC = () => {
           {/* ========================================================================= */}
           {/* SUBCATEGORIAS VISÍVEIS DA CATEGORIA SELECIONADA */}
           {/* ========================================================================= */}
-          <BarraDeSubcategorias
-            subcategorias={catalogo.subcategoriasAtuais}
-            subcategoriaAtiva={catalogo.subcategoriaAtiva}
-            rotuloCategoria={catalogo.categoriaAtivaInfo?.label}
-            onSelecionar={catalogo.selecionarSubcategoria}
-          />
+          {catalogo.mostrarSubcategorias && (
+            <BarraDeSubcategorias
+              subcategorias={catalogo.subcategoriasAtuais}
+              subcategoriaAtiva={catalogo.subcategoriaAtiva}
+              rotuloCategoria={catalogo.rotuloEscopo}
+              onSelecionar={catalogo.selecionarSubcategoria}
+            />
+          )}
 
           {/* BARRA DE PESQUISA & STATUS DO CATÁLOGO DA CATEGORIA */}
           <BarraDeBuscaDoCatalogo
-            rotuloCategoria={catalogo.categoriaAtivaInfo?.label}
+            rotuloCategoria={catalogo.rotuloEscopo}
             subcategorias={catalogo.subcategoriasAtuais}
             subcategoriaAtiva={catalogo.subcategoriaAtiva}
             totalItens={catalogo.totalItens}
@@ -117,7 +119,7 @@ export const MercadoPage: React.FC = () => {
             erroItens={catalogo.erroItens}
             erroConsulta={catalogo.erroConsulta}
             totalItens={catalogo.totalItens}
-            rotuloCategoria={catalogo.categoriaAtivaInfo?.label}
+            rotuloCategoria={catalogo.rotuloEscopo}
             temPermissaoEpica={comprador.temPermissaoEpica}
             temPermissaoArcano={comprador.temPermissaoArcano}
             onAbrirDetalhes={modais.abrirDetalhes}

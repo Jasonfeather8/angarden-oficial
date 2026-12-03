@@ -89,6 +89,7 @@ function fromRow(row: MarketRow): MercadoItem {
 
 export interface MercadoFiltros {
   categoria: CategoriaMercado;
+  categorias?: CategoriaMercado[];
   subcategoria?: string;
   busca?: string;
   page: number;
@@ -167,7 +168,11 @@ export async function listarItens(filtros: MercadoFiltros): Promise<MercadoPagin
     .order('ordem', { ascending: true })
     .order('created_at', { ascending: false })
     .order('id', { ascending: true });
-  query = aplicarCategoria(query, filtros.categoria);
+  if (filtros.categorias && filtros.categorias.length > 1) {
+    query = query.in('categoria', filtros.categorias);
+  } else {
+    query = aplicarCategoria(query, filtros.categorias?.[0] ?? filtros.categoria);
+  }
 
   if (filtros.subcategoria && filtros.subcategoria !== 'todas') {
     query = query.or(clausulasSubcategoria(filtros.subcategoria).join(','));

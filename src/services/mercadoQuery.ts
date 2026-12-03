@@ -8,18 +8,29 @@ export const SUBCATEGORIA_INICIAL_DO_MERCADO = 'todas';
 
 export interface PaginaMercadoParams {
   categoria: CategoriaMercado;
+  categorias?: CategoriaMercado[];
   subcategoria: string;
   busca: string;
   page: number;
 }
 
-export function chavePaginaMercado({ categoria, subcategoria, busca, page }: PaginaMercadoParams) {
-  return ['mercado', { categoria, subcategoria, busca, page, pageSize: TAMANHO_PAGINA_MERCADO }] as const;
+export function chavePaginaMercado({ categoria, categorias, subcategoria, busca, page }: PaginaMercadoParams) {
+  const categoriasEstaveis = categorias ? [...categorias].sort() : undefined;
+  return ['mercado', {
+    escopo: categoriasEstaveis ? 'secao' : 'categoria',
+    categoria,
+    categorias: categoriasEstaveis,
+    subcategoria,
+    busca,
+    page,
+    pageSize: TAMANHO_PAGINA_MERCADO,
+  }] as const;
 }
 
-export function carregarPaginaMercado({ categoria, subcategoria, busca, page }: PaginaMercadoParams) {
+export function carregarPaginaMercado({ categoria, categorias, subcategoria, busca, page }: PaginaMercadoParams) {
   return withTimeout(mercadoService.listarItens({
     categoria,
+    categorias,
     subcategoria,
     busca,
     page,

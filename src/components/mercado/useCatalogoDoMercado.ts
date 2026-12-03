@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  CATEGORIA_INICIAL_DO_MERCADO,
   SUBCATEGORIA_INICIAL_DO_MERCADO,
   TAMANHO_PAGINA_MERCADO,
   carregarPaginaMercado as carregarPaginaDoCatalogo,
   chavePaginaMercado,
 } from '../../services/mercadoQuery';
 import type { CategoriaMercado } from '../../types';
+import { normalizarBusca, TAMANHO_MINIMO_BUSCA } from '../../utils/normalizarBusca';
 import {
   CATEGORIA_INICIAL_POR_SECAO,
+  ID_TODOS,
+  ROTULO_CURTO_POR_SECAO,
   SUBCATEGORIAS_POR_CATEGORIA,
+  TAB_TODOS_POR_SECAO,
   TABS_POR_SECAO,
+  categoriasDaSecao,
   derivarThemeMode,
+  type CategoriaOuTodos,
   type SecaoMercado,
 } from './catalogoMercado';
 
@@ -25,7 +30,7 @@ export function useCatalogoDoMercado() {
   const [secaoMercado, setSecaoMercado] = useState<SecaoMercado>('arsenal');
 
   // Categoria ativa no seletor
-  const [activeCategory, setActiveCategory] = useState<CategoriaMercado>(CATEGORIA_INICIAL_DO_MERCADO);
+  const [activeCategory, setActiveCategory] = useState<CategoriaOuTodos>(ID_TODOS);
 
   // Subcategoria ativa na categoria selecionada
   const [subcategoriaAtiva, setSubcategoriaAtiva] = useState<string>(SUBCATEGORIA_INICIAL_DO_MERCADO);
@@ -35,30 +40,42 @@ export function useCatalogoDoMercado() {
   const [page, setPage] = useState(1);
   const pageSize = TAMANHO_PAGINA_MERCADO;
   const queryClient = useQueryClient();
+  const buscaAtiva = normalizarBusca(buscaDebounced).length >= TAMANHO_MINIMO_BUSCA;
+  const escopoDeSecao = buscaAtiva || activeCategory === ID_TODOS;
+  const categoriasConsulta = useMemo(
+    () => escopoDeSecao ? categoriasDaSecao(secaoMercado) : undefined,
+    [escopoDeSecao, secaoMercado]
+  );
+  const categoriaConsulta: CategoriaMercado = activeCategory === ID_TODOS
+    ? CATEGORIA_INICIAL_POR_SECAO[secaoMercado]
+    : activeCategory;
+  const subcategoriaConsulta = escopoDeSecao ? 'todas' : subcategoriaAtiva;
 
   const chaveConsultaMercado = useCallback((pagina: number) => chavePaginaMercado({
-    categoria: activeCategory,
-    subcategoria: subcategoriaAtiva,
+    categoria: categoriaConsulta,
+    categorias: categoriasConsulta,
+    subcategoria: subcategoriaConsulta,
     busca: buscaDebounced,
     page: pagina,
-  }), [activeCategory, subcategoriaAtiva, buscaDebounced]);
+  }), [categoriaConsulta, categoriasConsulta, subcategoriaConsulta, buscaDebounced]);
 
   const carregarPaginaMercado = useCallback((pagina: number) => carregarPaginaDoCatalogo({
-    categoria: activeCategory,
-    subcategoria: subcategoriaAtiva,
+    categoria: categoriaConsulta,
+    categorias: categoriasConsulta,
+    subcategoria: subcategoriaConsulta,
     busca: buscaDebounced,
     page: pagina,
-  }), [activeCategory, subcategoriaAtiva, buscaDebounced]);
+  }), [categoriaConsulta, categoriasConsulta, subcategoriaConsulta, buscaDebounced]);
 
   const selecionarCategoria = useCallback((catId: string) => {
-    setActiveCategory(catId as CategoriaMercado);
+    setActiveCategory(catId as CategoriaOuTodos);
     setSubcategoriaAtiva('todas');
     setBusca('');
   }, []);
 
   const trocarSecao = useCallback((secao: SecaoMercado) => {
     setSecaoMercado(secao);
-    setActiveCategory(CATEGORIA_INICIAL_POR_SECAO[secao]);
+    setActiveCategory(ID_TODOS);
     setSubcategoriaAtiva('todas');
     setBusca('');
   }, []);
@@ -112,12 +129,17 @@ export function useCatalogoDoMercado() {
   }, [isPlaceholderData, carregandoItens, totalPaginas, page]);
 
   // As tabs exibidas dependem da seção selecionada no mercado
-  const tabsConfig = useMemo(() => {
-    return TABS_POR_SECAO[secaoMercado] || TABS_POR_SECAO.arsenal;
-  }, [secaoMercado]);
+  const tabsConfig = useMemo(() => [TAB_TODOS_POR_SECAO[secaoMercado], ...TABS_POR_SECAO[secaoMercado]], [secaoMercado]);
 
   const categoriaAtivaInfo = tabsConfig.find((t) => t.id === activeCategory);
-  const subcategoriasAtuais = SUBCATEGORIAS_POR_CATEGORIA[activeCategory] || [];
+  const subcategoriasAtuais = buscaAtiva || activeCategory === ID_TODOS
+    ? []
+    : SUBCATEGORIAS_POR_CATEGORIA[activeCategory] || [];
+  const mostrarSubcategorias = !buscaAtiva && activeCategory !== ID_TODOS;
+  // No escopo de seção (aba Todos ou busca ativa) o rótulo é o nome da seção.
+  const rotuloEscopo = escopoDeSecao
+    ? ROTULO_CURTO_POR_SECAO[secaoMercado]
+    : categoriaAtivaInfo?.label;
 
   // Modo de estilo e estética ('default' | 'epico' | 'arcano')
   const themeMode = useMemo(
@@ -156,6 +178,9 @@ export function useCatalogoDoMercado() {
     tabsConfig,
     categoriaAtivaInfo,
     subcategoriasAtuais,
+    buscaAtiva,
+    mostrarSubcategorias,
+    rotuloEscopo,
     themeMode,
     selecionarCategoria,
     selecionarSubcategoria,
