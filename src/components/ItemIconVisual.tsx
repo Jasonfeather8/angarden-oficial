@@ -480,6 +480,42 @@ export const ItemIconVisual: React.FC<ItemIconVisualProps> = ({ type, imageUrl, 
         </svg>
       );
 
+    // Montarias
+    case 'mount':
+    case 'horse':
+    case 'cavalo':
+    case 'montaria':
+      return (
+        <svg viewBox="0 0 64 64" className={className} fill="none">
+          {/* Pescoço e peito */}
+          <path
+            d="M 20 56 L 24 40 C 26 32 30 26 36 22 L 46 18 L 50 30 L 44 34 L 46 56 Z"
+            fill="#3b2718"
+            stroke="#1f140c"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          {/* Cabeça e focinho */}
+          <path
+            d="M 22 22 C 20 18 22 13 27 11 L 34 9 L 38 14 L 46 18 L 36 22 C 30 25 25 25 22 22 Z"
+            fill="#543722"
+            stroke="#1f140c"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          {/* Orelhas */}
+          <path d="M 33 10 L 31 4 L 37 8 Z" fill="#543722" stroke="#1f140c" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M 39 12 L 41 5 L 44 12 Z" fill="#543722" stroke="#1f140c" strokeWidth="1.5" strokeLinejoin="round" />
+          {/* Crina */}
+          <path d="M 40 12 L 48 20 L 46 30 L 41 22 Z" fill="#1f140c" />
+          {/* Olho */}
+          <circle cx="30" cy="16" r="1.7" fill="#f59e0b" />
+          {/* Cabresto dourado */}
+          <path d="M 22 22 L 34 20" stroke="#f59e0b" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M 26 13 L 27 22" stroke="#f59e0b" strokeWidth="1.2" strokeLinecap="round" />
+        </svg>
+      );
+
     case 'general':
     default:
       return (

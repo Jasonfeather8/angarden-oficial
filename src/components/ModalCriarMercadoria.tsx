@@ -754,6 +754,9 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
                         onClick={() => {
                           setCategoriaSelecionada(cat.id);
                           setSubcategoriaMercadoComum('todas');
+                          if (cat.id === 'mercado_montarias') {
+                            setIconeTipo('mount');
+                          }
                           if (cat.id === 'mercado_armaduras') {
                             setPecas(PECAS_POR_CATEGORIA_ARMADURA[subcategoriaArmadura] || PECAS_POR_CATEGORIA_ARMADURA['Armaduras Leves']);
                           }
@@ -1895,7 +1898,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
               {/* Seletor de Ícone Visual Padrão */}
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-0.5">
                 <span className="text-[10px] text-stone-500 font-sans w-full sm:w-auto">Ícone padrão se sem imagem:</span>
-                {(['sword', 'dagger', 'axe', 'spear', 'mace'] as const).map((ic) => (
+                {(['sword', 'dagger', 'axe', 'spear', 'mace', 'mount'] as const).map((ic) => (
                   <button
                     key={ic}
                     type="button"
