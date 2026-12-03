@@ -361,7 +361,6 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
           ? 'Item Mágico do Mercado Arcano'
           : (item.is_epico ? 'Item Raro do Arsenal Épico de Angarden' : 'Equipamento do Catálogo Comercial')
       }
-      maxWidth={isArcano ? 'max-w-3xl' : 'max-w-2xl'}
     >
       <div id="modal-item-detalhes-compra" className="space-y-5 text-[#dcd1ba]">
 
