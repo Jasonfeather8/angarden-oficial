@@ -165,6 +165,7 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
     { id: 'todas', label: 'Todos os Itens' },
     { id: 'Alcoólicas', label: 'Alcoólicas' },
     { id: 'Sucos', label: 'Sucos' },
+    { id: 'Frutas', label: 'Frutas', desc: 'Bebidas feitas diretamente de frutas' },
     { id: 'Outros', label: 'Outros' },
   ],
   mercado_montarias: [

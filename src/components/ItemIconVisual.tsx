@@ -480,6 +480,28 @@ export const ItemIconVisual: React.FC<ItemIconVisualProps> = ({ type, imageUrl, 
         </svg>
       );
 
+    // Bebidas
+    case 'drink':
+    case 'mug':
+    case 'caneca':
+    case 'bebida':
+      return (
+        <svg viewBox="0 0 64 64" className={className} fill="none">
+          {/* Alça */}
+          <path d="M 44 29 C 53 29 55 33 55 38 C 55 43 51 46 44 46" fill="none" stroke="#1f140c" strokeWidth="5" strokeLinecap="round" />
+          <path d="M 44 31 C 51 31 52 34 52 38 C 52 41 49 44 44 44" fill="none" stroke="#543722" strokeWidth="3" strokeLinecap="round" />
+          {/* Corpo da caneca */}
+          <path d="M 16 20 L 46 20 L 43 54 L 19 54 Z" fill="#3b2718" stroke="#1f140c" strokeWidth="2" strokeLinejoin="round" />
+          {/* Líquido */}
+          <path d="M 17.6 27 L 44.4 27 L 42.4 52 L 19.6 52 Z" fill="#78350f" />
+          {/* Espuma */}
+          <path d="M 16 20 L 46 20 L 45.4 27 L 16.6 27 Z" fill="#f59e0b" />
+          <path d="M 17 20 C 20 15 26 15 29 20 C 32 15 38 15 41 20 C 43 16 46 17 46 20 Z" fill="#fbbf24" stroke="#1f140c" strokeWidth="1.5" strokeLinejoin="round" />
+          {/* Brilho */}
+          <path d="M 22 31 L 21 48" stroke="#fbbf24" strokeWidth="1.5" strokeLinecap="round" opacity="0.6" />
+        </svg>
+      );
+
     // Montarias
     case 'mount':
     case 'horse':
