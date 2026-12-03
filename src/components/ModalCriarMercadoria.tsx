@@ -157,6 +157,7 @@ export const GRUPOS_CATEGORIAS_MERCADO: {
       { id: 'arcano_vestimentas', label: 'Vestimentas', icon: <Sparkles size={16} /> },
       { id: 'arcano_colares', label: 'Colares', icon: <Sparkles size={16} /> },
       { id: 'arcano_talismas', label: 'Talismãs', icon: <Sparkles size={16} /> },
+      { id: 'arcano_geral', label: 'Geral', icon: <Boxes size={16} /> },
     ],
   },
   {

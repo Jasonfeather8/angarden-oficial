@@ -242,6 +242,7 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
     { id: 'Anéis de Fogo', label: 'Anéis Elementais', desc: 'Canalizadores de elementos arcanos' },
     { id: 'Anéis de Proteção', label: 'Anéis de Escudo Mágico', desc: 'Barreiras sutis contra energia' },
   ],
+  arcano_geral: [{ id: 'todas', label: 'Todos os Itens' }],
   arcano_colares: [
     { id: 'todas', label: 'Todos os Colares Arcanos' },
     { id: 'Amuletos Antigos', label: 'Amuletos Antigos', desc: 'Gemas entalhadas por sábios do passado' },
@@ -455,6 +456,12 @@ export const TABS_POR_SECAO: Record<SecaoMercado, TabMercado[]> = {
           <polygon points="24,24 29,32 24,38 19,32" fill="currentColor" />
         </svg>
       ),
+    },
+    {
+      id: 'arcano_geral',
+      label: 'Geral',
+      descricao: 'Artefatos arcanos variados que não pertencem a uma categoria específica.',
+      icon: <Boxes className="w-6 h-6" />,
     },
   ],
 };
