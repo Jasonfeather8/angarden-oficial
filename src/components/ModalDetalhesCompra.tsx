@@ -40,6 +40,22 @@ const valorDetalhe = (value: string | number | undefined | null): string => {
 };
 
 /**
+ * Rótulos do Mercado Arcano com texto corrido: ocupam a largura inteira do modal
+ * em blocos próprios, em vez de caixas curtas na grade de atributos.
+ */
+const CAMPOS_ARCADOS_TEXTO = ['Efeitos', 'Consequência'];
+
+/**
+ * Os textos dos itens mágicos separam blocos de regras com "|": cada bloco vira
+ * um parágrafo, para o efeito longo continuar legível dentro do modal.
+ */
+const linhasDoTexto = (texto: string): string[] =>
+  texto
+    .split(/\r?\n|\|/)
+    .map((linha) => linha.trim())
+    .filter((linha) => linha.length > 0);
+
+/**
  * Tela 3.1 - Detalhes e Compra de Item [Modal]
  * Atributos técnicos: Dano, Material, RD_Base, Tensão, Prec, Efeito, Peso, Preço.
  * Seletor de Quantidade (no Mercado) ou Ações de Equipar / Descartar (no Inventário).
@@ -144,10 +160,11 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
     item.rd_por_peca ||
     calcularRdPorPeca(item.rd_base || 0, item.tipo || item.subcategoria);
 
+  // A descrição/informações já aparecem no resumo do topo do modal: aqui ficam
+  // apenas os atributos técnicos e os textos próprios do item.
   const camposArcanos = isArcano
     ? [
         { label: 'Peso', value: valorDetalhe(item.peso) === '-' ? '-' : `${valorDetalhe(item.peso)} kg` },
-        { label: 'Descrição', value: valorDetalhe(item.descricao || item.informacoes) },
         ...(item.categoria === 'arcano_consumiveis'
           ? [
               { label: 'Alcance', value: valorDetalhe(item.alcance) },
@@ -199,6 +216,13 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
         { label: 'Preço', value: valorDetalhe(item.preco) === '-' ? '-' : `${valorDetalhe(item.preco)} Moedas` },
       ]
     : [];
+
+  const camposArcanosCurto = camposArcanos.filter(
+    (campo) => !CAMPOS_ARCADOS_TEXTO.includes(campo.label) && campo.value !== '-'
+  );
+  const camposArcanosTexto = camposArcanos.filter(
+    (campo) => CAMPOS_ARCADOS_TEXTO.includes(campo.label) && campo.value !== '-'
+  );
 
   const handleIncrement = () => {
     setQuantidade((prev) => (ehProjetil ? Math.min(MAX_UNIDADES_PROJETEIS, prev + LOTE_PROJETEIS) : prev + 1));
@@ -333,9 +357,11 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
       subtitle={
         origem === 'inventario'
           ? (item.is_epico ? 'Item Raro do Arsenal do Personagem' : 'Mercadoria do Inventário do Personagem')
+          : isArcano
+          ? 'Item Mágico do Mercado Arcano'
           : (item.is_epico ? 'Item Raro do Arsenal Épico de Angarden' : 'Equipamento do Catálogo Comercial')
       }
-      width="max-w-2xl"
+      maxWidth={isArcano ? 'max-w-3xl' : 'max-w-2xl'}
     >
       <div id="modal-item-detalhes-compra" className="space-y-5 text-[#dcd1ba]">
 
@@ -550,19 +576,47 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
             ) : (
               <Swords size={14} className="text-[#a88d61]" />
             )}
-            {isMercadoComum ? `Atributos da Mercadoria (${rotuloCategoriaComum})` : `Atributos Técnicos do Equipamento ${isArcano ? '(Mercado Arcano)' : isEscudo ? '(Escudo)' : isArmadura ? '(Armadura)' : ''}`}
+            {isMercadoComum
+              ? `Atributos da Mercadoria (${rotuloCategoriaComum})`
+              : isArcano
+              ? 'Atributos do Item Mágico (Mercado Arcano)'
+              : `Atributos Técnicos do Equipamento ${isEscudo ? '(Escudo)' : isArmadura ? '(Armadura)' : ''}`}
           </h4>
 
           {isArcano ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-              {camposArcanos.map((campo) => (
-                <div key={campo.label} className="bg-[#120d09]/90 border border-[#3d2a1c] p-2.5 rounded flex flex-col justify-center min-h-[58px]">
-                  <span className="text-[#a88d61] block text-[10.5px] uppercase font-cinzel tracking-wider font-semibold">
+            <div className="space-y-2.5">
+              {camposArcanosCurto.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                  {camposArcanosCurto.map((campo) => (
+                    <div key={campo.label} className="bg-[#120d09]/90 border border-[#3d2a1c] p-2.5 rounded flex flex-col justify-center min-h-[58px]">
+                      <span className="text-[#a88d61] block text-[10.5px] uppercase font-cinzel tracking-wider font-semibold">
+                        {campo.label}
+                      </span>
+                      <span className="text-[#e6ddc5] font-serif text-xs break-words">
+                        {campo.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Textos corridos do item mágico: bloco inteiro, na largura total */}
+              {camposArcanosTexto.map((campo) => (
+                <div key={campo.label} className="bg-[#140e0a] border border-[#4a311d] p-3.5 rounded space-y-1.5">
+                  <span className="text-[#c5a059] font-cinzel font-bold uppercase tracking-wider text-[10.5px] flex items-center gap-1.5">
+                    <Sparkles size={13} className="text-[#c5a059]" />
                     {campo.label}
                   </span>
-                  <span className="text-[#e6ddc5] font-serif text-xs whitespace-pre-wrap break-words">
-                    {campo.value}
-                  </span>
+                  <div className="space-y-1.5">
+                    {linhasDoTexto(campo.value).map((linha, indice) => (
+                      <p
+                        key={`${campo.label}-${indice}`}
+                        className="text-[#dcd1ba] font-serif text-[12.5px] sm:text-[13px] leading-relaxed break-words"
+                      >
+                        {linha}
+                      </p>
+                    ))}
+                  </div>
                 </div>
               ))}
             </div>
