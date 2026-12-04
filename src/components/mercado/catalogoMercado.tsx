@@ -238,11 +238,8 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
     { id: 'Cajados de Cristal', label: 'Cajados Cristalinos', desc: 'Amplificadores de energia elementar' },
     { id: 'Varinhas Rúnicas', label: 'Varinhas de Foco', desc: 'Disparos rápidos de feitiços arcanos' },
   ],
-  arcano_aneis: [
-    { id: 'todas', label: 'Todos os Anéis Arcanos' },
-    { id: 'Anéis de Fogo', label: 'Anéis Elementais', desc: 'Canalizadores de elementos arcanos' },
-    { id: 'Anéis de Proteção', label: 'Anéis de Escudo Mágico', desc: 'Barreiras sutis contra energia' },
-  ],
+  // Anéis Arcanos não têm subdivisões: a lista de anéis é única.
+  arcano_aneis: [{ id: 'todas', label: 'Todos os Anéis Arcanos' }],
   arcano_gemas: [
     { id: 'todas', label: 'Todas as Gemas' },
     { id: 'Gemas de Talento', label: 'Gemas de Talento', desc: 'Concedem um talento a quem quebra a gema' },

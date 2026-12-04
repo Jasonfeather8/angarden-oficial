@@ -629,6 +629,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
                 : categoriaSelecionada === 'arcano_aneis'
                 ? {
                     ativacao: ativacao.trim() || undefined,
+                    uso: uso.trim() || undefined,
                     gasto: gasto.trim() || undefined,
                     carga: carga.trim() || undefined,
                     lr: lr.trim() || undefined,
@@ -1144,6 +1145,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
               {categoriaSelecionada === 'arcano_aneis' && (
                 <>
                   {renderCampoArcano('Ativação', ativacao, setAtivacao)}
+                  {renderCampoArcano('Uso', uso, setUso)}
                   {renderCampoArcano('Gasto', gasto, setGasto)}
                   {renderCampoArcano('Carga', carga, setCarga)}
                   {renderCampoArcano('LR', lr, setLr)}
