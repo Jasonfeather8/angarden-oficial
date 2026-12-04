@@ -226,11 +226,8 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
   ],
   // Poções Mágicas não têm subdivisões: a lista de poções é única.
   arcano_pocoes: [{ id: 'todas', label: 'Todas as Poções Mágicas' }],
-  arcano_chapeus: [
-    { id: 'todas', label: 'Todos os Chapéus Arcanos' },
-    { id: 'Chapéus Pontudos', label: 'Chapéus de Mago', desc: 'Feltros encantados que refinam a mente' },
-    { id: 'Capuzes Místicos', label: 'Capuzes das Sombras', desc: 'Ocultação de presença e foco' },
-  ],
+  // Chapéus Arcanos não têm subdivisões: a lista de chapéus é única.
+  arcano_chapeus: [{ id: 'todas', label: 'Todos os Chapéus Arcanos' }],
   arcano_vestimentas: [
     { id: 'todas', label: 'Todas as Vestimentas Arcanas' },
     { id: 'Túnicas de Seda Astral', label: 'Túnicas Astrais', desc: 'Tecidos que dissipam calor e frio mágico' },

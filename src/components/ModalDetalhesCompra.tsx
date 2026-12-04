@@ -179,6 +179,7 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
           : item.categoria === 'arcano_chapeus'
           ? [
               { label: 'Material', value: valorDetalhe(item.material) },
+              { label: 'Ativação', value: valorDetalhe(item.ativacao) },
               { label: 'Efeitos', value: valorDetalhe(item.efeito_completo || item.efeito) },
             ]
           : item.categoria === 'arcano_aneis'

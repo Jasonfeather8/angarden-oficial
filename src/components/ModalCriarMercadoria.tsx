@@ -622,7 +622,10 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
                 : categoriaSelecionada === 'arcano_pocoes'
                 ? { consequencia: consequencia.trim() || undefined }
                 : categoriaSelecionada === 'arcano_chapeus'
-                ? { material: material.trim() || undefined }
+                ? {
+                    material: material.trim() || undefined,
+                    ativacao: ativacao.trim() || undefined,
+                  }
                 : categoriaSelecionada === 'arcano_aneis'
                 ? {
                     ativacao: ativacao.trim() || undefined,
@@ -1134,6 +1137,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
               {categoriaSelecionada === 'arcano_chapeus' && (
                 <>
                   {renderCampoArcano('Material', material, setMaterial)}
+                  {renderCampoArcano('Ativação', ativacao, setAtivacao)}
                   {renderCampoArcano('Efeitos', efeito, setEfeito, true)}
                 </>
               )}
