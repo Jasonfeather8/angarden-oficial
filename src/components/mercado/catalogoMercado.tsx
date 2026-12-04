@@ -246,11 +246,8 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
     { id: 'Gemas de Efeito', label: 'Gemas de Efeito', desc: 'Efeitos imediatos de cura, Nörfh, vigor, dano e deslocamento' },
   ],
   arcano_geral: [{ id: 'todas', label: 'Todos os Itens' }],
-  arcano_colares: [
-    { id: 'todas', label: 'Todos os Colares Arcanos' },
-    { id: 'Amuletos Antigos', label: 'Amuletos Antigos', desc: 'Gemas entalhadas por sábios do passado' },
-    { id: 'Pingentes Rúnicos', label: 'Pingentes Sagrados', desc: 'Foco de bênçãos e sabedoria' },
-  ],
+  // Colares Arcanos não têm subdivisões: a lista de colares é única.
+  arcano_colares: [{ id: 'todas', label: 'Todos os Colares Arcanos' }],
 };
 
 // Mapeamento de abas por Seção Principal do Mercado

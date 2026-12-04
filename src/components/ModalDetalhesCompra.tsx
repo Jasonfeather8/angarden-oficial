@@ -43,7 +43,7 @@ const valorDetalhe = (value: string | number | undefined | null): string => {
  * Rótulos do Mercado Arcano com texto corrido: ocupam a largura inteira do modal
  * em blocos próprios, em vez de caixas curtas na grade de atributos.
  */
-const CAMPOS_ARCADOS_TEXTO = ['Efeitos', 'Consequência'];
+const CAMPOS_ARCADOS_TEXTO = ['Efeitos', 'Consequência', 'Dependência'];
 
 /**
  * Os textos dos itens mágicos separam blocos de regras com "|": cada bloco vira
