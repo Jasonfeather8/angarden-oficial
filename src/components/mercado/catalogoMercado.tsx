@@ -214,8 +214,15 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
   ],
   arcano_talismas: [
     { id: 'todas', label: 'Todos os Talismãs' },
-    { id: 'Talismãs Astrais', label: 'Talismãs Astrais', desc: 'Amuletos gravados com constelações' },
-    { id: 'Pedras Rúnicas', label: 'Pedras Rúnicas', desc: 'Foco de poder canalizado' },
+    { id: 'Vestes', label: 'Vestes', desc: 'Afixados em vestes e mantos' },
+    { id: 'Armas', label: 'Armas', desc: 'Afixados em armas' },
+    { id: 'Escudo', label: 'Escudo', desc: 'Afixados ao escudo' },
+    { id: 'Calçados', label: 'Calçados', desc: 'Presos aos calçados' },
+    { id: 'Pulso', label: 'Pulso', desc: 'Usados no pulso' },
+    { id: 'Pescoço', label: 'Pescoço', desc: 'Usados no pescoço' },
+    { id: 'Peitoral ou Ombreiras', label: 'Peitoral ou Ombreiras', desc: 'Usados no peitoral ou nas ombreiras' },
+    { id: 'Armadura ou Vestes', label: 'Armadura ou Vestes', desc: 'Afixados em armadura ou vestes' },
+    { id: 'Qualquer objeto', label: 'Qualquer Objeto', desc: 'Presos a qualquer objeto' },
   ],
   arcano_pocoes: [
     { id: 'todas', label: 'Todas as Poções Mágicas' },

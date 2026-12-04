@@ -109,6 +109,11 @@ export const SUBCATEGORIAS_GEMAS = [
   { id: 'Gemas de Efeito', label: 'Gemas de Efeito', desc: 'Efeitos imediatos de cura, Nörfh, vigor, dano e deslocamento' },
 ] as const;
 
+// Subcategorias oficiais dos Talismãs (local de uso), vindas do catálogo do Mercado
+export const SUBCATEGORIAS_TALISMAS = (SUBCATEGORIAS_POR_CATEGORIA.arcano_talismas || []).filter(
+  (sub) => sub.id !== 'todas'
+);
+
 export const PECAS_POR_CATEGORIA_ARMADURA: Record<string, string> = {
   'Armaduras Leves': '4',
   'Armaduras Médias': '6',
@@ -244,6 +249,8 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
   const [uso, setUso] = useState('');
   // Subcategoria das Gemas do Mercado Arcano
   const [subcategoriaGemas, setSubcategoriaGemas] = useState<string>(SUBCATEGORIAS_GEMAS[0].id);
+  // Subcategoria dos Talismãs (local de uso)
+  const [subcategoriaTalisma, setSubcategoriaTalisma] = useState<string>(SUBCATEGORIAS_TALISMAS[0].id);
 
   // Campo global: Informação da Mercadoria
   const [informacoes, setInformacoes] = useState('');
@@ -301,6 +308,14 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
           SUBCATEGORIAS_GEMAS.some((sub) => sub.id === subcategoriaGema)
           ? subcategoriaGema
           : SUBCATEGORIAS_GEMAS[0].id,
+      );
+      const subcategoriaTalismaDoItem = itemParaEdicao.subcategoria || itemParaEdicao.tipo;
+      setSubcategoriaTalisma(
+        itemParaEdicao.categoria === 'arcano_talismas' &&
+          subcategoriaTalismaDoItem &&
+          SUBCATEGORIAS_TALISMAS.some((sub) => sub.id === subcategoriaTalismaDoItem)
+          ? subcategoriaTalismaDoItem
+          : SUBCATEGORIAS_TALISMAS[0].id,
       );
       const valoresComuns: Record<string, string> = {};
       for (const campo of camposDaCategoriaComum(itemParaEdicao.categoria)) {
@@ -404,6 +419,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       setDependencia('');
       setUso('');
       setSubcategoriaGemas(SUBCATEGORIAS_GEMAS[0].id);
+      setSubcategoriaTalisma(SUBCATEGORIAS_TALISMAS[0].id);
       setSubcategoriaEscudo(SUBCATEGORIAS_ESCUDOS[0].id);
       setIsEpico(false);
       setIconeTipo('sword');
@@ -631,6 +647,12 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
                 ? { dependencia: dependencia.trim() || undefined }
                 : categoriaSelecionada === 'arcano_gemas'
                 ? { tipo: subcategoriaGemas, subcategoria: subcategoriaGemas }
+                : categoriaSelecionada === 'arcano_talismas'
+                ? {
+                    uso: uso.trim() || undefined,
+                    tipo: subcategoriaTalisma,
+                    subcategoria: subcategoriaTalisma,
+                  }
                 : { uso: uso.trim() || undefined }),
             }
           : isProjetil
@@ -1149,6 +1171,27 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
               )}
               {categoriaSelecionada === 'arcano_talismas' && (
                 <>
+                  <div className="col-span-1 sm:col-span-2 space-y-1.5">
+                    <label className="text-[10px] uppercase font-cinzel tracking-wider text-[#a88d61] font-semibold block">
+                      Subcategoria do Talismã
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SUBCATEGORIAS_TALISMAS.map((sub) => (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => setSubcategoriaTalisma(sub.id)}
+                          className={`px-2.5 py-1 rounded border text-[10px] font-cinzel transition-all cursor-pointer ${
+                            subcategoriaTalisma === sub.id
+                              ? 'bg-[#2e1d0f] border-[#c5a059] text-[#fceecb] shadow-xs'
+                              : 'bg-[#18110b] border-[#302013] text-stone-400 hover:text-stone-200 hover:border-[#4d3320]'
+                          }`}
+                        >
+                          {sub.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   {renderCampoArcano('Uso', uso, setUso, true)}
                   {renderCampoArcano('Efeitos', efeito, setEfeito, true)}
                 </>
