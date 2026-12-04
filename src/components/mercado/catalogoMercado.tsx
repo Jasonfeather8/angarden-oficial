@@ -224,11 +224,8 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
     { id: 'Armadura ou Vestes', label: 'Armadura ou Vestes', desc: 'Afixados em armadura ou vestes' },
     { id: 'Qualquer objeto', label: 'Qualquer Objeto', desc: 'Presos a qualquer objeto' },
   ],
-  arcano_pocoes: [
-    { id: 'todas', label: 'Todas as Poções Mágicas' },
-    { id: 'Elixires de Mana', label: 'Elixires de Mana', desc: 'Restauração de fluxo arcano' },
-    { id: 'Infusões Temporais', label: 'Infusões Especiais', desc: 'Efeitos arcanos contínuos' },
-  ],
+  // Poções Mágicas não têm subdivisões: a lista de poções é única.
+  arcano_pocoes: [{ id: 'todas', label: 'Todas as Poções Mágicas' }],
   arcano_chapeus: [
     { id: 'todas', label: 'Todos os Chapéus Arcanos' },
     { id: 'Chapéus Pontudos', label: 'Chapéus de Mago', desc: 'Feltros encantados que refinam a mente' },
