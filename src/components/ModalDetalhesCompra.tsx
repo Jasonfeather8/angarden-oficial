@@ -201,6 +201,7 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
           : item.categoria === 'arcano_vestimentas'
           ? [
               { label: 'RM', value: valorDetalhe(item.rm) },
+              { label: 'RD', value: item.rd_base ? valorDetalhe(item.rd_base) : '-' },
               { label: 'Gasto', value: valorDetalhe(item.gasto) },
               { label: 'Carga', value: valorDetalhe(item.carga) },
               { label: 'LR', value: valorDetalhe(item.lr) },

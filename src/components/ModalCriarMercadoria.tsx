@@ -247,6 +247,8 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
   const [rm, setRm] = useState('');
   const [dependencia, setDependencia] = useState('');
   const [uso, setUso] = useState('');
+  // RD próprio das Vestimentas Arcanas (coluna rd_base)
+  const [rdVestimenta, setRdVestimenta] = useState('');
   // Subcategoria das Gemas do Mercado Arcano
   const [subcategoriaGemas, setSubcategoriaGemas] = useState<string>(SUBCATEGORIAS_GEMAS[0].id);
   // Subcategoria dos Talismãs (local de uso)
@@ -301,6 +303,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       setRm(itemParaEdicao.rm || '');
       setDependencia(itemParaEdicao.dependencia || '');
       setUso(itemParaEdicao.uso || '');
+      setRdVestimenta(itemParaEdicao.categoria === 'arcano_vestimentas' && itemParaEdicao.rd_base ? String(itemParaEdicao.rd_base) : '');
       const subcategoriaGema = itemParaEdicao.subcategoria || itemParaEdicao.tipo;
       setSubcategoriaGemas(
         itemParaEdicao.categoria === 'arcano_gemas' &&
@@ -418,6 +421,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       setRm('');
       setDependencia('');
       setUso('');
+      setRdVestimenta('');
       setSubcategoriaGemas(SUBCATEGORIAS_GEMAS[0].id);
       setSubcategoriaTalisma(SUBCATEGORIAS_TALISMAS[0].id);
       setSubcategoriaEscudo(SUBCATEGORIAS_ESCUDOS[0].id);
@@ -585,6 +589,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       delete itemArcanoBase.rm;
       delete itemArcanoBase.dependencia;
       delete itemArcanoBase.uso;
+      delete itemArcanoBase.rd_base;
 
       const novoItem: MercadoItem = {
         ...(isArcano ? itemArcanoBase : {}),
@@ -646,6 +651,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
                     gasto: gasto.trim() || undefined,
                     carga: carga.trim() || undefined,
                     lr: lr.trim() || undefined,
+                    ...(rdVestimenta.trim() ? { rd_base: Number(rdVestimenta) || 0 } : {}),
                   }
                 : categoriaSelecionada === 'arcano_colares'
                 ? { dependencia: dependencia.trim() || undefined }
@@ -1163,6 +1169,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
               {categoriaSelecionada === 'arcano_vestimentas' && (
                 <>
                   {renderCampoArcano('RM', rm, setRm)}
+                  {renderCampoArcano('RD', rdVestimenta, setRdVestimenta)}
                   {renderCampoArcano('Gasto', gasto, setGasto)}
                   {renderCampoArcano('Carga', carga, setCarga)}
                   {renderCampoArcano('LR', lr, setLr)}

@@ -228,11 +228,8 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
   arcano_pocoes: [{ id: 'todas', label: 'Todas as Poções Mágicas' }],
   // Chapéus Arcanos não têm subdivisões: a lista de chapéus é única.
   arcano_chapeus: [{ id: 'todas', label: 'Todos os Chapéus Arcanos' }],
-  arcano_vestimentas: [
-    { id: 'todas', label: 'Todas as Vestimentas Arcanas' },
-    { id: 'Túnicas de Seda Astral', label: 'Túnicas Astrais', desc: 'Tecidos que dissipam calor e frio mágico' },
-    { id: 'Mantões de Feiticeiro', label: 'Mantões Rúnicos', desc: 'Proteção contra feitiços hostis' },
-  ],
+  // Vestimentas Arcanas não têm subdivisões: a lista de vestimentas é única.
+  arcano_vestimentas: [{ id: 'todas', label: 'Todas as Vestimentas Arcanas' }],
   arcano_cajados: [
     { id: 'todas', label: 'Todos os Cajados & Varinhas' },
     { id: 'Cajados de Cristal', label: 'Cajados Cristalinos', desc: 'Amplificadores de energia elementar' },
