@@ -100,6 +100,15 @@ export const SUBCATEGORIAS_ESCUDOS = [
   { id: 'Dragão', label: 'Dragão', desc: 'Escudo forjado em escamas e ligas draconianas' },
 ] as const;
 
+// Subcategorias oficiais das Gemas do Mercado Arcano
+export const SUBCATEGORIAS_GEMAS = [
+  { id: 'Gemas de Talento', label: 'Gemas de Talento', desc: 'Concedem um talento a quem quebra a gema' },
+  { id: 'Gemas de Habilidade', label: 'Gemas de Habilidade', desc: 'Concedem uma habilidade a quem quebra a gema' },
+  { id: 'Gemas de Maestria', label: 'Gemas de Maestria', desc: 'Concedem maestria em um domínio' },
+  { id: 'Gemas de Magia', label: 'Gemas de Magia', desc: 'Guardam uma magia de até Muito Difícil' },
+  { id: 'Gemas de Efeito', label: 'Gemas de Efeito', desc: 'Efeitos imediatos de cura, Nörfh, vigor, dano e deslocamento' },
+] as const;
+
 export const PECAS_POR_CATEGORIA_ARMADURA: Record<string, string> = {
   'Armaduras Leves': '4',
   'Armaduras Médias': '6',
@@ -157,6 +166,7 @@ export const GRUPOS_CATEGORIAS_MERCADO: {
       { id: 'arcano_vestimentas', label: 'Vestimentas', icon: <Sparkles size={16} /> },
       { id: 'arcano_colares', label: 'Colares', icon: <Sparkles size={16} /> },
       { id: 'arcano_talismas', label: 'Talismãs', icon: <Sparkles size={16} /> },
+      { id: 'arcano_gemas', label: 'Gemas', icon: <Gem size={16} /> },
       { id: 'arcano_geral', label: 'Geral', icon: <Boxes size={16} /> },
     ],
   },
@@ -232,6 +242,8 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
   const [rm, setRm] = useState('');
   const [dependencia, setDependencia] = useState('');
   const [uso, setUso] = useState('');
+  // Subcategoria das Gemas do Mercado Arcano
+  const [subcategoriaGemas, setSubcategoriaGemas] = useState<string>(SUBCATEGORIAS_GEMAS[0].id);
 
   // Campo global: Informação da Mercadoria
   const [informacoes, setInformacoes] = useState('');
@@ -282,6 +294,14 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       setRm(itemParaEdicao.rm || '');
       setDependencia(itemParaEdicao.dependencia || '');
       setUso(itemParaEdicao.uso || '');
+      const subcategoriaGema = itemParaEdicao.subcategoria || itemParaEdicao.tipo;
+      setSubcategoriaGemas(
+        itemParaEdicao.categoria === 'arcano_gemas' &&
+          subcategoriaGema &&
+          SUBCATEGORIAS_GEMAS.some((sub) => sub.id === subcategoriaGema)
+          ? subcategoriaGema
+          : SUBCATEGORIAS_GEMAS[0].id,
+      );
       const valoresComuns: Record<string, string> = {};
       for (const campo of camposDaCategoriaComum(itemParaEdicao.categoria)) {
         if (campo.chave === 'peso' || campo.chave === 'efeito') continue;
@@ -383,6 +403,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       setRm('');
       setDependencia('');
       setUso('');
+      setSubcategoriaGemas(SUBCATEGORIAS_GEMAS[0].id);
       setSubcategoriaEscudo(SUBCATEGORIAS_ESCUDOS[0].id);
       setIsEpico(false);
       setIconeTipo('sword');
@@ -608,6 +629,8 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
                   }
                 : categoriaSelecionada === 'arcano_colares'
                 ? { dependencia: dependencia.trim() || undefined }
+                : categoriaSelecionada === 'arcano_gemas'
+                ? { tipo: subcategoriaGemas, subcategoria: subcategoriaGemas }
                 : { uso: uso.trim() || undefined }),
             }
           : isProjetil
@@ -1127,6 +1150,32 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
               {categoriaSelecionada === 'arcano_talismas' && (
                 <>
                   {renderCampoArcano('Uso', uso, setUso, true)}
+                  {renderCampoArcano('Efeitos', efeito, setEfeito, true)}
+                </>
+              )}
+              {categoriaSelecionada === 'arcano_gemas' && (
+                <>
+                  <div className="col-span-1 sm:col-span-2 space-y-1.5">
+                    <label className="text-[10px] uppercase font-cinzel tracking-wider text-[#a88d61] font-semibold block">
+                      Subcategoria da Gema
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SUBCATEGORIAS_GEMAS.map((sub) => (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => setSubcategoriaGemas(sub.id)}
+                          className={`px-2.5 py-1 rounded border text-[10px] font-cinzel transition-all cursor-pointer ${
+                            subcategoriaGemas === sub.id
+                              ? 'bg-[#2e1d0f] border-[#c5a059] text-[#fceecb] shadow-xs'
+                              : 'bg-[#18110b] border-[#302013] text-stone-400 hover:text-stone-200 hover:border-[#4d3320]'
+                          }`}
+                        >
+                          {sub.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   {renderCampoArcano('Efeitos', efeito, setEfeito, true)}
                 </>
               )}

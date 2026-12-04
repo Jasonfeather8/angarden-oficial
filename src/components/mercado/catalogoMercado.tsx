@@ -242,6 +242,14 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
     { id: 'Anéis de Fogo', label: 'Anéis Elementais', desc: 'Canalizadores de elementos arcanos' },
     { id: 'Anéis de Proteção', label: 'Anéis de Escudo Mágico', desc: 'Barreiras sutis contra energia' },
   ],
+  arcano_gemas: [
+    { id: 'todas', label: 'Todas as Gemas' },
+    { id: 'Gemas de Talento', label: 'Gemas de Talento', desc: 'Concedem um talento a quem quebra a gema' },
+    { id: 'Gemas de Habilidade', label: 'Gemas de Habilidade', desc: 'Concedem uma habilidade a quem quebra a gema' },
+    { id: 'Gemas de Maestria', label: 'Gemas de Maestria', desc: 'Concedem maestria em um domínio' },
+    { id: 'Gemas de Magia', label: 'Gemas de Magia', desc: 'Guardam uma magia de até Muito Difícil' },
+    { id: 'Gemas de Efeito', label: 'Gemas de Efeito', desc: 'Efeitos imediatos de cura, Nörfh, vigor, dano e deslocamento' },
+  ],
   arcano_geral: [{ id: 'todas', label: 'Todos os Itens' }],
   arcano_colares: [
     { id: 'todas', label: 'Todos os Colares Arcanos' },
@@ -456,6 +464,12 @@ export const TABS_POR_SECAO: Record<SecaoMercado, TabMercado[]> = {
           <polygon points="24,24 29,32 24,38 19,32" fill="currentColor" />
         </svg>
       ),
+    },
+    {
+      id: 'arcano_gemas',
+      label: 'Gemas',
+      descricao: 'Gemas arcanas de talento, habilidade, maestria, magia e efeito.',
+      icon: <Gem className="w-6 h-6" />,
     },
     {
       id: 'arcano_geral',

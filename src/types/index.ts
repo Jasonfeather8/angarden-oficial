@@ -250,6 +250,7 @@ export type CategoriaMercado =
   | 'epico_ld'
   // Categorias específicas do Mercado Arcano
   | 'arcano_geral'
+  | 'arcano_gemas'
   | 'arcano_consumiveis'
   | 'arcano_talismas'
   | 'arcano_pocoes'

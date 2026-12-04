@@ -209,6 +209,11 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
               { label: 'Dependência', value: valorDetalhe(item.dependencia) },
               { label: 'Efeitos', value: valorDetalhe(item.efeito_completo || item.efeito) },
             ]
+          : item.categoria === 'arcano_gemas'
+          ? [
+              { label: 'Tipo', value: valorDetalhe(item.subcategoria || item.tipo) },
+              { label: 'Efeitos', value: valorDetalhe(item.efeito_completo || item.efeito) },
+            ]
           : [
               { label: 'Uso', value: valorDetalhe(item.uso) },
               { label: 'Efeitos', value: valorDetalhe(item.efeito_completo || item.efeito) },
