@@ -197,10 +197,22 @@ const getIconKeyForItem = (item: any): string => {
 const getNormalizedTab = (item: any): string => {
   const cat = (item.categoria || '').toLowerCase();
   const nome = (item.item || item.nome || '').toLowerCase();
+  const tipo = String(item.tipo || item.subcategoria || '').toLowerCase();
+  const icone = String(item.icone_tipo || '').toLowerCase();
 
-  if (cat.includes('arma') && !cat.includes('armadura') && !cat.includes('escudo')) return 'mercado_armas';
+  // Escudos vivem em `mercado_acessorios`: o tipo (Broquel, Targe, Torre...) é o que os identifica,
+  // porque nem todo nome traz a palavra "escudo".
+  const tiposDeEscudo = ['broquel', 'rodado', 'targe', 'micênico', 'micenico', 'greco', 'heather', 'torre', 'gothic', 'pipa', 'pavise', 'golem', 'dragão', 'dragao'];
+  const isEscudo =
+    cat.includes('escudo') ||
+    nome.includes('escudo') ||
+    icone === 'shield' ||
+    icone === 'shield_tower' ||
+    tiposDeEscudo.some((t) => tipo.includes(t));
+
+  if (cat.includes('arma') && !cat.includes('armadura') && !isEscudo) return 'mercado_armas';
   if (cat.includes('armadura')) return 'mercado_armaduras';
-  if (cat.includes('escudo') || nome.includes('escudo')) return 'escudos';
+  if (isEscudo) return 'escudos';
   if (cat.includes('ld') || cat.includes('longa')) return 'mercado_ld';
   if (cat.includes('progeteis') || cat.includes('projétil') || nome.includes('flecha')) return 'mercado_progeteis';
   if (cat.includes('consum') || cat.includes('alquimia') || nome.includes('poção')) return 'consumiveis';
