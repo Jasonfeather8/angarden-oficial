@@ -230,11 +230,8 @@ export const SUBCATEGORIAS_POR_CATEGORIA: Partial<Record<CategoriaMercado, Subca
   arcano_chapeus: [{ id: 'todas', label: 'Todos os Chapéus Arcanos' }],
   // Vestimentas Arcanas não têm subdivisões: a lista de vestimentas é única.
   arcano_vestimentas: [{ id: 'todas', label: 'Todas as Vestimentas Arcanas' }],
-  arcano_cajados: [
-    { id: 'todas', label: 'Todos os Cajados & Varinhas' },
-    { id: 'Cajados de Cristal', label: 'Cajados Cristalinos', desc: 'Amplificadores de energia elementar' },
-    { id: 'Varinhas Rúnicas', label: 'Varinhas de Foco', desc: 'Disparos rápidos de feitiços arcanos' },
-  ],
+  // Cajados e cetros não têm subdivisões: a lista é única.
+  arcano_cajados: [{ id: 'todas', label: 'Todos os Cajados & Cetros' }],
   // Anéis Arcanos não têm subdivisões: a lista de anéis é única.
   arcano_aneis: [{ id: 'todas', label: 'Todos os Anéis Arcanos' }],
   arcano_gemas: [
@@ -425,8 +422,8 @@ export const TABS_POR_SECAO: Record<SecaoMercado, TabMercado[]> = {
     },
     {
       id: 'arcano_cajados',
-      label: 'Cajados',
-      descricao: 'Báculos canalizadores, varinhas de cristal puro e bastões de feitiçaria primal.',
+      label: 'Cajados & Cetros',
+      descricao: 'Báculos canalizadores, cetros de poder e bastões de feitiçaria primal.',
       icon: (
         <svg viewBox="0 0 48 48" className="w-6 h-6 fill-current">
           <line x1="14" y1="44" x2="32" y2="16" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
