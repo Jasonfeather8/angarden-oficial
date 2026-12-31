@@ -244,7 +244,7 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
                 onAdicionarAoCarrinho(item);
               }
             }}
-            className={`w-[26px] h-[26px] rounded-xs flex items-center justify-center shrink-0 transition-all ${
+            className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all ${
               bloqueado
                 ? 'opacity-50 cursor-not-allowed'
                 : 'hover:scale-105 hover:brightness-125 cursor-pointer active:scale-95'
@@ -271,7 +271,7 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
                   : `Adicionar ${item.nome} ao carrinho`
             }
           >
-            <ShoppingCart size={12} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
+            <ShoppingCart size={13} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
           </button>
         </div>
 

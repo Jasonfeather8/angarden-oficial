@@ -1208,51 +1208,74 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
           </div>
         ) : (
           /* Rodapé do Mercado */
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-3 border-t border-[#3d2a1c]">
-            {onAdicionarAoCarrinho && (
+          <div className="flex flex-col gap-2.5 pt-3 border-t border-[#3d2a1c] sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            {/* AÇÕES: Cancelar e Confirmar Compra, ancoradas à esquerda */}
+            <div className="order-2 flex flex-col-reverse items-stretch gap-2.5 sm:order-1 sm:flex-row sm:items-center sm:gap-3">
               <GothicButton
-                id="btn-adicionar-ao-carrinho"
                 variant="secondary"
                 size="sm"
                 width="auto"
-                className="w-full sm:w-auto order-3 sm:order-1"
+                className="w-full sm:w-auto"
+                onClick={onClose}
+                disabled={loading}
+              >
+                Cancelar
+              </GothicButton>
+
+              <GothicButton
+                variant="primary"
+                size="md"
+                width={245}
+                className="w-full sm:w-auto"
+                onClick={handleConfirmar}
+                disabled={!podeComprar || loading}
+                icon={loading ? <Sparkles className="animate-spin" size={15} /> : <Coins size={15} />}
+              >
+                {loading ? 'Processando...' : 'Confirmar Compra'}
+              </GothicButton>
+            </div>
+
+            {/* CARRINHO: apenas o ícone, em botão circular, ancorado à direita */}
+            {onAdicionarAoCarrinho && (
+              <button
+                id="btn-adicionar-ao-carrinho"
+                type="button"
                 onClick={handleAdicionarAoCarrinho}
                 disabled={loading || bloqueadoPorEpico || bloqueadoPorArcano}
+                className={`order-1 self-end sm:order-2 sm:self-auto w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                  loading || bloqueadoPorEpico || bloqueadoPorArcano
+                    ? 'opacity-50 cursor-not-allowed'
+                    : 'hover:scale-105 hover:brightness-125 cursor-pointer active:scale-95'
+                }`}
+                style={{
+                  background: noCarrinho
+                    ? 'linear-gradient(180deg, #4a3413 0%, #2a1d0c 50%, #150e05 100%)'
+                    : 'linear-gradient(180deg, #303942 0%, #191f25 50%, #0c0e11 100%)',
+                  border: `1px solid ${noCarrinho ? '#c5a059' : '#4a5866'}`,
+                  boxShadow: 'inset 0 1.5px 2px rgba(0,0,0,0.95), 0 1px 2px rgba(0,0,0,0.6)',
+                }}
                 title={
                   bloqueadoPorEpico
                     ? 'Arsenal Épico Restrito'
                     : bloqueadoPorArcano
                       ? 'Mercado Arcano Restrito'
-                      : 'Marcar este item no carrinho de compras'
+                      : noCarrinho
+                        ? 'Este item já está no carrinho — clique para atualizar a quantidade'
+                        : 'Adicionar este item ao carrinho de compras'
                 }
-                icon={<ShoppingCart size={13} />}
+                aria-label={
+                  bloqueadoPorEpico
+                    ? 'Arsenal Épico Restrito'
+                    : bloqueadoPorArcano
+                      ? 'Mercado Arcano Restrito'
+                      : noCarrinho
+                        ? 'Item já está no carrinho de compras'
+                        : 'Adicionar item ao carrinho de compras'
+                }
               >
-                {noCarrinho ? 'Atualizar no carrinho' : 'Adicionar ao carrinho'}
-              </GothicButton>
+                <ShoppingCart size={17} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
+              </button>
             )}
-
-            <GothicButton
-              variant="secondary"
-              size="sm"
-              width="auto"
-              className="w-full sm:w-auto order-2 sm:order-1"
-              onClick={onClose}
-              disabled={loading}
-            >
-              Cancelar
-            </GothicButton>
-
-            <GothicButton
-              variant="primary"
-              size="md"
-              width={245}
-              className="w-full sm:w-auto order-1 sm:order-2"
-              onClick={handleConfirmar}
-              disabled={!podeComprar || loading}
-              icon={loading ? <Sparkles className="animate-spin" size={15} /> : <Coins size={15} />}
-            >
-              {loading ? 'Processando...' : 'Confirmar Compra'}
-            </GothicButton>
           </div>
         )}
 
