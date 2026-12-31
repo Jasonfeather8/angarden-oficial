@@ -57,10 +57,9 @@ export const MercadoPage: React.FC = () => {
   };
   const atualizarDadosDoComprador = async () => {
     if (!comprador.personagemId) return;
-    await comprador.carregarFicha(comprador.personagemId);
-    await comprador.carregarListaPersonagens();
-    const store = useFichaStore.getState();
-    if (store.characterId === comprador.personagemId) await store.loadFicha(comprador.personagemId);
+    const fichaAtualizada = await comprador.carregarFicha(comprador.personagemId);
+    if (!fichaAtualizada) return;
+    useFichaStore.getState().adotarFichaGravada(comprador.personagemId, fichaAtualizada);
   };
 
   useEffect(() => agendarEmOciosidade(preloadModalDetalhesCompra), []);

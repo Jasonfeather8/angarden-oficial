@@ -23,6 +23,8 @@ interface FichaStoreState {
   loadFicha: (id: string) => Promise<void>;
   prewarmFicha: (id: string) => Promise<void>;
   reloadFicha: () => Promise<void>;
+  /** Adota uma ficha que outro fluxo acabou de gravar no servidor (compra no mercado, negociação). */
+  adotarFichaGravada: (characterId: string, ficha: FichaCompleta) => void;
   updateFicha: (updater: (prev: FichaCompleta) => FichaCompleta) => void;
   saveCurrentFicha: () => Promise<void>;
   /** Grava imediatamente o que estiver pendente (troca de personagem, saída da tela, botão Salvar). */
@@ -48,6 +50,19 @@ function cancelarGravacaoAgendada() {
     clearTimeout(saveTimer);
     saveTimer = undefined;
   }
+}
+
+/** Referências de item da ficha usadas para aquecer o lookup do mercado. */
+function refsDeLookup(ficha: FichaCompleta): MercadoLookupRef[] {
+  return [
+    ...ficha.suporte.inventario.map((item) => ({ id: item.id, nome: item.item || item.nome })),
+    { nome: ficha.suporte.armadura.nome },
+    { nome: ficha.suporte.montaria?.nome },
+    { nome: ficha.suporte.armamento.arma_primaria?.nome },
+    { nome: ficha.suporte.armamento.segunda_arma?.nome },
+    { nome: ficha.suporte.armamento.arma_suporte?.nome },
+    { nome: ficha.suporte.armamento.arco_ld?.nome },
+  ];
 }
 
 export const useFichaStore = create<FichaStoreState>((set, get) => {
@@ -160,15 +175,7 @@ export const useFichaStore = create<FichaStoreState>((set, get) => {
         const current = get();
         if (current.characterId === id && current.hasUnsavedChanges) return;
         const computed = fichaService.calcularEngine(loaded);
-        const refsLookup: MercadoLookupRef[] = [
-          ...computed.suporte.inventario.map((item) => ({ id: item.id, nome: item.item || item.nome })),
-          { nome: computed.suporte.armadura.nome },
-          { nome: computed.suporte.montaria?.nome },
-          { nome: computed.suporte.armamento.arma_primaria?.nome },
-          { nome: computed.suporte.armamento.segunda_arma?.nome },
-          { nome: computed.suporte.armamento.arma_suporte?.nome },
-          { nome: computed.suporte.armamento.arco_ld?.nome },
-        ];
+        const refsLookup = refsDeLookup(computed);
         fichasComAlteracoesPendentes.delete(id);
         fichasEmMemoria.set(id, computed);
         set({ ficha: computed, isLoading: false, hasUnsavedChanges: false, loadError: null });
@@ -197,6 +204,23 @@ export const useFichaStore = create<FichaStoreState>((set, get) => {
     reloadFicha: async () => {
       const { characterId, loadFicha } = get();
       await loadFicha(characterId);
+    },
+
+    adotarFichaGravada: (characterId, ficha) => {
+      // Fluxos que gravam a ficha fora do store devolvem o documento que o servidor
+      // acabou de aceitar: adotá-lo evita reler a ficha inteira só para atualizar a tela.
+      if (fichasComAlteracoesPendentes.has(characterId)) return;
+      fichasEmMemoria.set(characterId, ficha);
+      if (get().characterId === characterId && !get().hasUnsavedChanges) {
+        set({ ficha, isLoading: false, loadError: null });
+      }
+      void (async () => {
+        try {
+          await carregarLookupDeItens(refsDeLookup(ficha));
+        } catch (error) {
+          console.warn('Não foi possível aquecer a busca de itens da ficha:', error);
+        }
+      })();
     },
 
     updateFicha: (updater) => {

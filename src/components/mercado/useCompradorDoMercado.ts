@@ -39,24 +39,33 @@ export function useCompradorDoMercado() {
     }
   };
 
+  /** Reflete na tela e na lista da comitiva a ficha que acabou de chegar do servidor. */
+  const aplicarFichaNaTela = (id: string, fichaAtualizada: FichaCompleta) => {
+    setFicha(fichaAtualizada);
+    setFichaCarregadaId(id);
+    setListaPersonagens((lista) =>
+      lista.map((p) => (p.id === id ? { ...p, dinheiro: fichaAtualizada.recursos?.dinheiro ?? 0 } : p))
+    );
+  };
+
   // Carregar dados da ficha do personagem selecionado para consultar saldo, peso e inventário
-  const carregarFicha = async (idParaCarregar: string) => {
+  const carregarFicha = async (idParaCarregar: string): Promise<FichaCompleta | null> => {
     if (!idParaCarregar) {
       setFicha(null);
       setFichaCarregadaId(null);
       setErroFicha(null);
       setLoadingFicha(false);
-      return;
+      return null;
     }
     try {
       setLoadingFicha(true);
       // Troca de personagem: a ficha anterior não pode continuar aparecendo como se fosse do novo comprador.
-      // Recarregar o mesmo personagem (ex.: depois de uma compra) mantém os valores atuais na tela.
+      // Recarregar o mesmo personagem (ex.: depois de uma negociação) mantém os valores atuais na tela.
       if (fichaCarregadaId !== idParaCarregar) setFichaCarregadaId(null);
       setErroFicha(null);
       const data = await withTimeout(fichaService.getFicha(idParaCarregar));
-      setFicha(data);
-      setFichaCarregadaId(idParaCarregar);
+      aplicarFichaNaTela(idParaCarregar, data);
+      return data;
     } catch (e) {
       console.error('Erro ao carregar ficha para o mercado', e);
       setFicha(null);
@@ -64,6 +73,7 @@ export function useCompradorDoMercado() {
       setErroFicha(
         e instanceof Error ? e.message : 'Não foi possível carregar a bolsa do personagem.'
       );
+      return null;
     } finally {
       setLoadingFicha(false);
     }
@@ -100,19 +110,16 @@ export function useCompradorDoMercado() {
       );
     }
 
-    await mercadoService.efetuarCompra({
+    const resultado = await mercadoService.efetuarCompra({
       fichaId: personagemId,
       item,
       quantidade,
     });
-    // Atualiza o saldo e peso imediatamente na UI para a ficha selecionada
-    await carregarFicha(personagemId);
-    await carregarListaPersonagens();
 
-    // Sincroniza ativamente com o useFichaStore se for o personagem ativo
-    if (store.characterId === personagemId) {
-      await store.loadFicha(personagemId);
-    }
+    // O serviço devolve a ficha que acabou de gravar: tela e store se atualizam
+    // com ela, sem nenhuma releitura do documento inteiro no servidor.
+    aplicarFichaNaTela(personagemId, resultado.fichaAtualizada);
+    useFichaStore.getState().adotarFichaGravada(personagemId, resultado.fichaAtualizada);
   };
 
   return {

@@ -1,4 +1,4 @@
-import { MercadoItem, CategoriaMercado } from '@/types';
+import { MercadoItem, CategoriaMercado, FichaCompleta } from '@/types';
 import { supabase } from '@/integrations/supabase/client';
 import { useSessionStore } from '@/store/useSessionStore';
 import { fichaService } from './fichaService';
@@ -306,10 +306,11 @@ export const mercadoService = {
     fichaId: string;
     item: MercadoItem;
     quantidade: number;
-  }): Promise<{ sucesso: boolean; mensagem: string; saldoRestante: number; novoPeso: number }> => {
+  }): Promise<{ sucesso: boolean; mensagem: string; saldoRestante: number; novoPeso: number; fichaAtualizada: FichaCompleta }> => {
     // Cada viagem à rede tem limite próprio: uma resposta que nunca chega não pode
     // deixar o modal de compra preso em "Processando..." para sempre.
-    const ficha = await withTimeout(fichaService.getFicha(fichaId));
+    // A compra é leitura-modificação-escrita e não pode partir de uma cópia em cache.
+    const ficha = await withTimeout(fichaService.getFicha(fichaId, { ignorarCache: true }));
     if (!ficha) {
       throw new Error('Ficha do personagem não encontrada.');
     }
@@ -398,6 +399,7 @@ export const mercadoService = {
       mensagem: `Compra de ${quantidade}x ${item.nome} realizada com sucesso!`,
       saldoRestante: fichaAtualizada.recursos.dinheiro,
       novoPeso: fichaAtualizada.recursos.carga_total_peso,
+      fichaAtualizada,
     };
   },
 

@@ -239,10 +239,10 @@ export const fichaService = {
     return imagens;
   },
 
-  getFicha: async (characterId: string): Promise<FichaCompleta> => {
+  getFicha: async (characterId: string, options?: { ignorarCache?: boolean }): Promise<FichaCompleta> => {
     const session = useSessionStore.getState().session;
     const tenantId = session?.user.tenant_id;
-    if (tenantId && cacheAcervo?.tenantId === tenantId && Date.now() - cacheAcervo.at < ACERVO_TTL_MS) {
+    if (!options?.ignorarCache && tenantId && cacheAcervo?.tenantId === tenantId && Date.now() - cacheAcervo.at < ACERVO_TTL_MS) {
       const row = cacheAcervo.base.fichas.find((ficha) => ficha.character_id === characterId);
       if (row && row.tenant_id === tenantId) {
         const ficha = montarFichaDoAcervo(row);
