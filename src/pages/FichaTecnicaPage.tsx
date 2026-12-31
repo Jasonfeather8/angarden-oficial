@@ -52,7 +52,6 @@ import {
   quantidadeNaAljava,
   contarFlechasNoInventario,
   isItemArmaOuArmadura,
-  LIMITE_ITENS_EQUIPADOS,
   consumirItemDaFicha,
   determinarSlotsEquipamento,
   DesfechoConsumo
@@ -210,6 +209,13 @@ export const FichaTecnicaPage: React.FC = () => {
       return nome !== 'novo item';
     });
   }, [ficha?.suporte?.inventario]);
+
+  // Itens equipados entram na mesma tabela da mochila (mesmas colunas e mesmos campos),
+  // apenas com o controle de desequipar no lugar do de equipar.
+  const linhasItensDaFolha = useMemo(() => [
+    ...(ficha?.suporte?.itens_equipados || []).map((item) => ({ item, equipado: true })),
+    ...itensConsumiveisEOutros.map((item) => ({ item, equipado: false })),
+  ], [ficha?.suporte?.itens_equipados, itensConsumiveisEOutros]);
 
   const currentThemeKey = ficha?.identidade?.estilo_tema || 'sistema';
   const theme = getFichaTheme(currentThemeKey);
@@ -992,14 +998,27 @@ export const FichaTecnicaPage: React.FC = () => {
     setInventoryModalOpen(true);
   };
 
-  const handleInventarioItemChange = (id: string, field: string, val: any) => {
-    updateFicha((prev) => ({
-      ...prev,
-      suporte: {
-        ...prev.suporte,
-        inventario: (prev.suporte.inventario || []).map((it) => (it.id === id ? { ...it, [field]: val } : it)),
-      },
-    }));
+  // A tabela da folha lista mochila e itens equipados no mesmo formato de linha;
+  // por isso a edição de um campo precisa saber em qual das duas listas mexer.
+  const handleItemDaLinhaChange = (id: string, field: string, val: any, equipado: boolean) => {
+    updateFicha((prev) => {
+      if (equipado) {
+        return {
+          ...prev,
+          suporte: {
+            ...prev.suporte,
+            itens_equipados: (prev.suporte.itens_equipados || []).map((it) => (it.id === id ? { ...it, [field]: val } : it)),
+          },
+        };
+      }
+      return {
+        ...prev,
+        suporte: {
+          ...prev.suporte,
+          inventario: (prev.suporte.inventario || []).map((it) => (it.id === id ? { ...it, [field]: val } : it)),
+        },
+      };
+    });
   };
 
   const handleRemoveInventarioItem = (id: string) => {
@@ -2799,9 +2818,6 @@ export const FichaTecnicaPage: React.FC = () => {
               <div className={`${theme.bannerBg} text-center py-1 font-cinzel font-bold text-xs uppercase tracking-widest rounded-t-xl flex items-center justify-between px-3 shadow-xs`}>
                 <span>Itens</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-cinzel text-[#f2dfa8]/80">
-                    Equipados: {ficha.suporte.itens_equipados?.length ?? 0}/{LIMITE_ITENS_EQUIPADOS}
-                  </span>
                   <button
                     type="button"
                     onClick={handleAddInventario}
@@ -2824,69 +2840,35 @@ export const FichaTecnicaPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5 max-h-72 overflow-y-auto custom-scrollbar pr-1">
-                  {(ficha.suporte.itens_equipados ?? []).map((it) => (
-                    <div key={it.id} className="grid grid-cols-12 gap-1.5 items-center rounded-lg border border-[#c5a059]/40 px-0.5 py-0.5">
-                      <div className="col-span-3 min-w-0">
-                        <div className={`truncate text-xs font-serif ${theme.textTitle}`} title={it.item || it.nome || ''}>{it.item || it.nome}</div>
-                        <span className="font-cinzel text-[8px] text-[#c5a059]">Equipado</span>
-                      </div>
-                      <span className={`col-span-1 text-center text-xs font-bold ${theme.textTitle}`}>{it.peso}</span>
-                      <span className={`col-span-1 text-center text-xs font-bold ${theme.textTitle}`}>{it.quantidade ?? 1}</span>
-                      <span
-                        className={`col-span-6 truncate text-xs font-serif italic ${theme.textTitle}`}
-                        title={it.descricao_completa || it.descricao || ''}
-                      >
-                        {it.descricao || it.descricao_completa || ''}
-                      </span>
-                      <div className="col-span-1 flex items-center justify-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenItemDetails(it)}
-                          title="Visualizar Detalhes Completos do Item"
-                          className="w-[18px] h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
-                        >
-                          <Eye size={10} strokeWidth={2} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDesequiparItemDaLinha(it)}
-                          title="Desequipar (volta para a mochila)"
-                          className="w-[18px] h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
-                        >
-                          <ShieldOff size={12} strokeWidth={2} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  {itensConsumiveisEOutros.map((it) => (
+                  {linhasItensDaFolha.map(({ item: it, equipado }) => (
                     <div key={it.id} className="grid grid-cols-12 gap-1.5 items-center">
                       <input
                         type="text"
-                        value={it.item}
-                        onChange={(e) => handleInventarioItemChange(it.id, 'item', e.target.value)}
+                        value={it.item || it.nome || ''}
+                        onChange={(e) => handleItemDaLinhaChange(it.id, 'item', e.target.value, equipado)}
                         placeholder="Nome do item"
                         className={`col-span-3 ${theme.boxBgLight} text-xs font-serif px-2 py-1 rounded-lg ${theme.textTitle} outline-none`}
                       />
                       <input
                         type="number"
                         step="0.05"
-                        value={it.peso}
-                        onChange={(e) => handleInventarioItemChange(it.id, 'peso', parseFloat(e.target.value) || 0)}
+                        value={it.peso ?? 0}
+                        onChange={(e) => handleItemDaLinhaChange(it.id, 'peso', parseFloat(e.target.value) || 0, equipado)}
                         className={`col-span-1 ${theme.boxBgLight} text-xs text-center py-1 rounded-lg ${theme.textTitle} outline-none font-bold`}
                       />
                       <input
                         type="number"
                         min="1"
                         value={it.quantidade !== undefined ? it.quantidade : 1}
-                        onChange={(e) => handleInventarioItemChange(it.id, 'quantidade', parseInt(e.target.value, 10) || 1)}
+                        onChange={(e) => handleItemDaLinhaChange(it.id, 'quantidade', parseInt(e.target.value, 10) || 1, equipado)}
                         placeholder="1"
                         className={`col-span-1 ${theme.boxBgLight} text-xs text-center py-1 rounded-lg ${theme.textTitle} outline-none font-bold`}
                       />
                       <div className={`col-span-6 ${theme.boxBgLight} flex items-center pl-2.5 pr-1 gap-1.5 rounded-lg overflow-hidden`}>
                         <input
                           type="text"
-                          value={it.descricao}
-                          onChange={(e) => handleInventarioItemChange(it.id, 'descricao', e.target.value)}
+                          value={it.descricao || ''}
+                          onChange={(e) => handleItemDaLinhaChange(it.id, 'descricao', e.target.value, equipado)}
                           placeholder="Descrição..."
                           title={it.descricao_completa || it.descricao || ''}
                           className={`flex-1 bg-transparent text-xs font-serif italic ${theme.textTitle} outline-none min-w-0 pr-1 truncate`}
@@ -2900,33 +2882,50 @@ export const FichaTecnicaPage: React.FC = () => {
                           >
                             <Eye size={10} strokeWidth={2} />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenItemCatalog(it.id)}
-                            title="Puxar do Catálogo do Mercado"
-                            className="w-[18px] h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
-                          >
-                            <Package size={10} strokeWidth={2} />
-                          </button>
-                          {determinarSlotsEquipamento(ficha, converterInventarioParaMercadoItem(it)).slotsDisponiveis.some((slot) => slot.slot === 'itens_equipados') && (
+                          {equipado ? (
                             <button
                               type="button"
-                              onClick={() => handleEquiparItemDaLinha(it)}
-                              title="Equipar este item (conta na Carga)"
+                              onClick={() => handleDesequiparItemDaLinha(it)}
+                              title="Desequipar (volta para a mochila)"
                               className="w-[18px] h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
                             >
-                              <ShieldCheck size={10} strokeWidth={2} />
+                              <ShieldOff size={10} strokeWidth={2} />
                             </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenItemCatalog(it.id)}
+                                title="Puxar do Catálogo do Mercado"
+                                className="w-[18px] h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
+                              >
+                                <Package size={10} strokeWidth={2} />
+                              </button>
+                              {determinarSlotsEquipamento(ficha, converterInventarioParaMercadoItem(it)).slotsDisponiveis.some((slot) => slot.slot === 'itens_equipados') && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleEquiparItemDaLinha(it)}
+                                  title="Equipar este item (conta na Carga)"
+                                  className="w-[18px] h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
+                                >
+                                  <ShieldCheck size={10} strokeWidth={2} />
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
-                      <button
-                        onClick={() => handleRemoveInventarioItem(it.id)}
-                        className="col-span-1 text-gray-400 hover:text-red-500 opacity-60 hover:opacity-100 flex justify-center transition-opacity"
-                        title="Remover Item"
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      {equipado ? (
+                        <span className="col-span-1" />
+                      ) : (
+                        <button
+                          onClick={() => handleRemoveInventarioItem(it.id)}
+                          className="col-span-1 text-gray-400 hover:text-red-500 opacity-60 hover:opacity-100 flex justify-center transition-opacity"
+                          title="Remover Item"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
