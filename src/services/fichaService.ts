@@ -638,9 +638,16 @@ export const fichaService = {
       row.pode_negociar = pode_negociar;
     }
 
-    const { error } = await supabase.from('fichas').upsert(row, { onConflict: 'character_id' });
+    const { data, error } = await supabase
+      .from('fichas')
+      .upsert(row, { onConflict: 'character_id' })
+      .select('character_id');
     if (error) {
       console.error('Erro ao salvar ficha:', error);
+      return false;
+    }
+    if (!data || data.length === 0) {
+      console.error('Ficha não foi gravada: a linha foi filtrada pelas políticas de acesso.');
       return false;
     }
     invalidarCacheAcervo();

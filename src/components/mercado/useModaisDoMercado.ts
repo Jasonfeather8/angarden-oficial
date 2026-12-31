@@ -30,7 +30,10 @@ export function useModaisDoMercado({ onCatalogoAlterado }: UseModaisDoMercadoOpt
     setIsModalOpen(true);
   }, []);
 
-  const fecharDetalhes = useCallback(() => setIsModalOpen(false), []);
+  const fecharDetalhes = useCallback(() => {
+    setIsModalOpen(false);
+    setSelectedItem(null);
+  }, []);
 
   // Abertura do Modal de Criação pelo Administrador
   const abrirCriacao = useCallback(() => {

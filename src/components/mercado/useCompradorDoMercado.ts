@@ -93,6 +93,13 @@ export function useCompradorDoMercado() {
 
   // Confirmação de compra no modal
   const confirmarCompra = async (item: MercadoItem, quantidade: number) => {
+    const store = useFichaStore.getState();
+    if (store.characterId === personagemId && store.hasUnsavedChanges) {
+      throw new Error(
+        'Há alterações não salvas na ficha deste personagem. Abra a ficha, use o botão Salvar e volte para concluir a compra.'
+      );
+    }
+
     await mercadoService.efetuarCompra({
       fichaId: personagemId,
       item,
@@ -103,7 +110,6 @@ export function useCompradorDoMercado() {
     await carregarListaPersonagens();
 
     // Sincroniza ativamente com o useFichaStore se for o personagem ativo
-    const store = useFichaStore.getState();
     if (store.characterId === personagemId) {
       await store.loadFicha(personagemId);
     }

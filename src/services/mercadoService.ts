@@ -307,7 +307,9 @@ export const mercadoService = {
     item: MercadoItem;
     quantidade: number;
   }): Promise<{ sucesso: boolean; mensagem: string; saldoRestante: number; novoPeso: number }> => {
-    const ficha = await fichaService.getFicha(fichaId);
+    // Cada viagem à rede tem limite próprio: uma resposta que nunca chega não pode
+    // deixar o modal de compra preso em "Processando..." para sempre.
+    const ficha = await withTimeout(fichaService.getFicha(fichaId));
     if (!ficha) {
       throw new Error('Ficha do personagem não encontrada.');
     }
@@ -386,7 +388,10 @@ export const mercadoService = {
 
     // Recalcula ficha completa (carga_total_peso, statusCarga, defesas, penalidades)
     const fichaAtualizada = fichaService.calcularEngine(ficha);
-    await fichaService.saveFicha(fichaId, fichaAtualizada);
+    const salvo = await withTimeout(fichaService.saveFicha(fichaId, fichaAtualizada));
+    if (!salvo) {
+      throw new Error('Não foi possível gravar a compra na ficha do personagem. Tente novamente.');
+    }
 
     return {
       sucesso: true,

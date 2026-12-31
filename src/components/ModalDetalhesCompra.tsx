@@ -113,6 +113,7 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
     setConfirmandoExclusao(false);
     setErrorMsg(null);
     setSuccessMsg(null);
+    setLoading(false);
     setQuantidade(item && loteDeCompra(item) > 1 ? LOTE_PROJETEIS : 1);
   }, [item, isOpen]);
 
@@ -268,8 +269,9 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
         : `Adquirido: ${quantidade}x ${item.nome}!`);
       setTimeout(() => {
         setSuccessMsg(null);
-        onClose();
+        setLoading(false);
         setQuantidade(loteDeCompra(item) > 1 ? LOTE_PROJETEIS : 1);
+        onClose();
       }, 900);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Falha ao processar compra.');
