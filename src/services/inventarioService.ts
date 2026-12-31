@@ -1198,9 +1198,11 @@ export function recarregarAljava(ficha: FichaCompleta): { fichaAtualizada: Ficha
 export function descartarItemDoInventario(
   ficha: FichaCompleta,
   itemMercadoria: any
-): { fichaAtualizada: FichaCompleta; mensagem: string } {
+): { fichaAtualizada: FichaCompleta; mensagem: string; descartado: boolean } {
   const novaFicha: FichaCompleta = JSON.parse(JSON.stringify(ficha));
-  if (!novaFicha.suporte) return { fichaAtualizada: novaFicha, mensagem: 'Ficha sem suporte' };
+  if (!novaFicha.suporte) {
+    return { fichaAtualizada: novaFicha, mensagem: 'Ficha sem suporte.', descartado: false };
+  }
   if (!novaFicha.suporte.inventario) {
     novaFicha.suporte.inventario = [];
   }
@@ -1331,8 +1333,46 @@ export function descartarItemDoInventario(
     }
   }
 
+  // 4. Se for uma montaria equipada, limpa o espaço da montaria
+  if (novaFicha.suporte.montaria) {
+    const montaria = novaFicha.suporte.montaria as any;
+    const mNome = String(montaria.nome || '').trim().toLowerCase();
+    if (mNome && mNome !== 'nenhuma' && targetNomeLower && mNome === targetNomeLower) {
+      nomeItemFinal = montaria.nome || nomeItemFinal;
+      novaFicha.suporte.montaria = {
+        ...montaria,
+        nome: 'Nenhuma',
+        peso: 0,
+        raca: '',
+        tipo: '',
+        velocidade: '',
+        habilidades: '',
+        descricao: '',
+        cabeca: 0,
+        tronco: 0,
+        superiores: 0,
+        inferiores: 0,
+      } as any;
+      descartado = true;
+    }
+  }
+
+  // Nada casou (item de catálogo ou espaço já vazio): devolve a ficha intacta e
+  // avisa, para a tela não fechar o modal fingindo que o descarte funcionou.
+  if (!descartado) {
+    return {
+      fichaAtualizada: ficha,
+      mensagem: `Nada foi descartado: "${nomeItemFinal}" não está no inventário deste personagem.`,
+      descartado: false,
+    };
+  }
+
   const fichaCalculada = fichaService.calcularEngine(novaFicha);
-  return { fichaAtualizada: fichaCalculada, mensagem: `Mercadoria "${nomeItemFinal}" descartada com sucesso!` };
+  return {
+    fichaAtualizada: fichaCalculada,
+    mensagem: `Mercadoria "${nomeItemFinal}" descartada com sucesso!`,
+    descartado: true,
+  };
 }
 
 /**

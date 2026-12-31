@@ -37,7 +37,7 @@ import { GothicButton } from '../components/GothicButton';
 import { GradeRdPecasArmadura } from '../components/GradeRdPecasArmadura';
 import { getFichaTheme, FICHA_THEMES } from '../config/fichaThemes';
 import { RPGInventoryModal } from '../components/RPGInventoryModal';
-import { ModalDetalhesCompra } from '../components/ModalDetalhesCompra';
+import { ModalDetalhesCompra, DesfechoDescarte } from '../components/ModalDetalhesCompra';
 import { MercadoItem, ArmaduraCatalogItem, ArmamentoCatalogItem, MontariaCatalogItem } from '../types';
 import {
   converterInventarioParaMercadoItem,
@@ -928,9 +928,15 @@ export const FichaTecnicaPage: React.FC = () => {
     updateFicha((prev) => recarregarAljava(prev).fichaAtualizada);
   };
 
-  const handleDescartarFicha = async (mercItem: MercadoItem) => {
-    updateFicha((prev) => descartarItemDoInventario(prev, mercItem).fichaAtualizada);
-    setItemParaDetalhesFicha(null);
+  const handleDescartarFicha = async (mercItem: MercadoItem): Promise<DesfechoDescarte> => {
+    const descarte = descartarItemDoInventario(ficha, mercItem);
+    // Nada casou: devolve o aviso sem gravar a ficha, para o modal explicar o motivo
+    // em vez de fechar anunciando um descarte que não aconteceu.
+    if (!descarte.descartado) {
+      return { descartado: false, mensagem: descarte.mensagem };
+    }
+    updateFicha(() => descarte.fichaAtualizada);
+    return { descartado: true, mensagem: descarte.mensagem };
   };
 
   const handleConsumirFicha = async (mercItem: MercadoItem) => {

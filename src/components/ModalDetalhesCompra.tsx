@@ -10,6 +10,15 @@ import { Coins, Weight, Shield, Swords, Sparkles, AlertCircle, CheckCircle2, Loc
 import { camposDaCategoriaComum } from './mercado/camposMercadoComum';
 import { TABS_POR_SECAO } from './mercado/catalogoMercado';
 
+/**
+ * Resultado do descarte devolvido pela tela: quando nada casou com o inventário
+ * nem com os espaços da ficha, o modal avisa em vez de fechar fingindo sucesso.
+ */
+export interface DesfechoDescarte {
+  descartado: boolean;
+  mensagem?: string;
+}
+
 export interface ModalDetalhesCompraProps {
   isOpen: boolean;
   onClose: () => void;
@@ -29,7 +38,7 @@ export interface ModalDetalhesCompraProps {
   ficha?: FichaCompleta | null;
   onEquipar?: (item: MercadoItem, slot?: string) => Promise<void> | void;
   onDesequipar?: (slot: string) => Promise<void> | void;
-  onDescartar?: (item: MercadoItem) => Promise<void> | void;
+  onDescartar?: (item: MercadoItem) => Promise<DesfechoDescarte | void> | DesfechoDescarte | void;
   onConsumir?: (item: MercadoItem) => Promise<void> | void;
 }
 
@@ -325,8 +334,16 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      await onDescartar(item);
-      setSuccessMsg(`Mercadoria descartada: ${item.nome}`);
+      const desfecho = await onDescartar(item);
+      // Nada foi removido (item de catálogo ou espaço vazio): mantém o modal aberto
+      // e explica o motivo, em vez de fechar como se o descarte tivesse funcionado.
+      if (desfecho && desfecho.descartado === false) {
+        setErrorMsg(desfecho.mensagem || `Nada foi descartado: "${item.nome}" não está no inventário.`);
+        setConfirmandoDescarte(false);
+        setLoading(false);
+        return;
+      }
+      setSuccessMsg(desfecho?.mensagem || `Mercadoria descartada: ${item.nome}`);
       setTimeout(() => {
         setSuccessMsg(null);
         setConfirmandoDescarte(false);
@@ -485,47 +502,6 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 icon={<Trash2 size={12} />}
               >
                 {excluindo ? 'Excluindo...' : 'Confirmar Exclusão'}
-              </GothicButton>
-            </div>
-          </div>
-        )}
-
-        {/* ALERTA DE CONFIRMAÇÃO DE DESCARTE (JOGAR FORA DO INVENTÁRIO) */}
-        {confirmandoDescarte && (
-          <div className="p-3 sm:p-3.5 rounded bg-red-950/90 border border-red-700 text-red-200 space-y-2.5 animate-in fade-in">
-            <div className="flex items-start gap-2">
-              <Trash2 size={16} className="text-red-400 shrink-0 mt-0.5" />
-              <div className="text-xs">
-                <p className="font-bold font-cinzel text-red-200">Descartar Mercadoria da Mochila?</p>
-                <p className="text-stone-300 mt-0.5">
-                  Deseja jogar fora <strong className="text-white font-cinzel">"{item.nome}"</strong>? O item será removido do inventário. Esta ação não poderá ser desfeita.
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-              <GothicButton
-                variant="secondary"
-                size="xs"
-                height={32}
-                width={104}
-                className="flex-1 sm:flex-initial"
-                onClick={() => setConfirmandoDescarte(false)}
-                disabled={loading}
-              >
-                Cancelar
-              </GothicButton>
-              <GothicButton
-                id="btn-confirmar-descarte-modal"
-                variant="danger"
-                size="xs"
-                height={32}
-                width={190}
-                className="sm:flex-initial"
-                onClick={handleExecutarDescarte}
-                disabled={loading}
-                icon={<Trash2 size={12} />}
-              >
-                {loading ? 'Descartando...' : 'Confirmar Descarte'}
               </GothicButton>
             </div>
           </div>
@@ -990,6 +966,50 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
           <div className="flex items-center gap-2 p-3 rounded bg-emerald-950/40 border border-emerald-700 text-emerald-300 text-xs">
             <CheckCircle2 size={16} className="flex-shrink-0" />
             <span>{successMsg}</span>
+          </div>
+        )}
+
+        {/* ALERTA DE CONFIRMAÇÃO DE DESCARTE (JOGAR FORA DO INVENTÁRIO)
+            Fica junto do rodapé, logo acima do botão que o abre: no topo do modal
+            ele aparecia fora da área visível quando o conteúdo estava rolado, e o
+            clique em "Descartar" parecia não fazer nada. */}
+        {origem === 'inventario' && confirmandoDescarte && (
+          <div className="p-3 sm:p-3.5 rounded bg-red-950/90 border border-red-700 text-red-200 space-y-2.5 animate-in fade-in">
+            <div className="flex items-start gap-2">
+              <Trash2 size={16} className="text-red-400 shrink-0 mt-0.5" />
+              <div className="text-xs">
+                <p className="font-bold font-cinzel text-red-200">Descartar Mercadoria da Mochila?</p>
+                <p className="text-stone-300 mt-0.5">
+                  Deseja jogar fora <strong className="text-white font-cinzel">"{item.nome}"</strong>? O item será removido do inventário. Esta ação não poderá ser desfeita.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <GothicButton
+                variant="secondary"
+                size="xs"
+                height={32}
+                width={104}
+                className="flex-1 sm:flex-initial"
+                onClick={() => setConfirmandoDescarte(false)}
+                disabled={loading}
+              >
+                Cancelar
+              </GothicButton>
+              <GothicButton
+                id="btn-confirmar-descarte-modal"
+                variant="danger"
+                size="xs"
+                height={32}
+                width={190}
+                className="sm:flex-initial"
+                onClick={handleExecutarDescarte}
+                disabled={loading}
+                icon={<Trash2 size={12} />}
+              >
+                {loading ? 'Descartando...' : 'Confirmar Descarte'}
+              </GothicButton>
+            </div>
           </div>
         )}
 

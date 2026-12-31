@@ -5,7 +5,7 @@ import {
   Search, Sword, ShieldCheck, Crosshair, Shirt, Package, Eye, Target
 } from 'lucide-react';
 import { FichaCompleta, MercadoItem } from '../types';
-import { ModalDetalhesCompra } from './ModalDetalhesCompra';
+import { ModalDetalhesCompra, DesfechoDescarte } from './ModalDetalhesCompra';
 import { ItemIconVisual } from './ItemIconVisual';
 import { EmptyState } from './ui/EmptyState';
 import { Portal } from './ui/Portal';
@@ -311,16 +311,24 @@ export const RPGInventoryModal: React.FC<RPGInventoryModalProps> = ({
     }
   };
 
-  const handleDescartar = async (mercItem: MercadoItem) => {
-    if (onUpdateFicha) {
-      onUpdateFicha((prev) => descartarItemDoInventario(prev, mercItem).fichaAtualizada);
-    } else {
-      const { fichaAtualizada } = descartarItemDoInventario(ficha, mercItem);
-      onUpdateInventario(fichaAtualizada.suporte.inventario);
+  const handleDescartar = async (mercItem: MercadoItem): Promise<DesfechoDescarte> => {
+    const descarte = descartarItemDoInventario(ficha, mercItem);
+    // Nada casou: devolve o aviso sem mexer na ficha, para o modal explicar o motivo
+    // em vez de fechar anunciando um descarte que não aconteceu.
+    if (!descarte.descartado) {
+      return { descartado: false, mensagem: descarte.mensagem };
     }
-    setItemParaDetalhes(null);
+
+    if (onUpdateFicha) {
+      onUpdateFicha(() => descarte.fichaAtualizada);
+    } else {
+      onUpdateInventario(descarte.fichaAtualizada.suporte.inventario);
+    }
+
     setItemSelecionado(null);
     if (hoveredItem?.id === mercItem.id) setHoveredItem(null);
+
+    return { descartado: true, mensagem: descarte.mensagem };
   };
 
   const handleConsumir = async (mercItem: MercadoItem) => {
