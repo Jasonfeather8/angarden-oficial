@@ -1,6 +1,7 @@
 import { MercadoItem, CategoriaMercado, FichaCompleta } from '../types';
 import { fichaService } from './fichaService';
 import { consultarLookupDeItens } from '@/services/mercadoService';
+import { numeroDoDano } from '@/utils/numeroDoDano';
 
 const ALJAVA_MAX = 48;
 
@@ -859,13 +860,13 @@ export function equiparItemNaFicha(
     // Swap de arma longa distância
     devolverAoInventario(novaFicha.suporte.armamento.arco_ld, 'mercado_ld');
 
-    const tensaoVal = typeof itemMercadoria.tensao === 'number' 
-      ? itemMercadoria.tensao 
+    const tensaoVal = typeof itemMercadoria.tensao === 'number'
+      ? itemMercadoria.tensao
       : parseInt(String(itemMercadoria.tensao || '12').replace(/[^0-9-]/g, ''), 10) || 12;
-    const precVal = typeof itemMercadoria.prec === 'number' 
-      ? itemMercadoria.prec 
+    const precVal = typeof itemMercadoria.prec === 'number'
+      ? itemMercadoria.prec
       : parseInt(String(itemMercadoria.prec || '1').replace(/[^0-9-]/g, ''), 10) || 1;
-    const danoFlechaNum = parseInt(String(novaFicha.suporte.armamento.flecha?.dano ?? ''), 10) || 0;
+    const danoFlechaNum = numeroDoDano(novaFicha.suporte.armamento.flecha?.dano);
 
     novaFicha.suporte.armamento.arco_ld = {
       nome: nomeItem,

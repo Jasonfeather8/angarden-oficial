@@ -4,6 +4,7 @@ import { useSessionStore } from '../store/useSessionStore';
 import { supabase } from '@/integrations/supabase/client';
 import { cacheKeyPrefixes, cacheKeys } from './cacheKeys';
 import { normalizarBusca } from '@/utils/normalizarBusca';
+import { numeroDoDano } from '@/utils/numeroDoDano';
 
 export interface FichaScope {
   tenantId: string;
@@ -878,7 +879,7 @@ export const fichaService = {
         const flecha = clone.suporte.armamento.flecha;
         const flechaNome = String(flecha?.nome || '').trim();
         const flechaEquipada = flechaNome !== '' && flechaNome !== 'Nenhuma' && flechaNome !== '-';
-        const flechaDanoNum = flechaEquipada ? parseInt(String(flecha?.dano ?? ''), 10) || 0 : 0;
+        const flechaDanoNum = flechaEquipada ? numeroDoDano(flecha?.dano) : 0;
         arco.dano_total = String((Number(arco.tensao) || 0) + flechaDanoNum);
       }
     }

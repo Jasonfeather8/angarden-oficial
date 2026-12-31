@@ -350,7 +350,7 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
         setSubcategoriaProjetil(itemParaEdicao.subcategoria || 'Flechas');
         setTipoProjetil(itemParaEdicao.tipo || 'Perfurante');
         setPonta(itemParaEdicao.ponta || '');
-        setDanoProjetil(String(itemParaEdicao.dano ?? ''));
+        setDanoProjetil(String(itemParaEdicao.dano ?? '').replace(/\D/g, ''));
       }
 
       // Longa Distância
@@ -1297,10 +1297,12 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
               <div className="space-y-1">
                 <label className="text-[10px] uppercase font-cinzel tracking-wider text-[#a88d61] font-semibold block">Dano</label>
                 <input
-                  type="text"
+                  type="number"
+                  step="1"
+                  min="0"
                   value={danoProjetil}
                   onChange={(e) => setDanoProjetil(e.target.value)}
-                  placeholder="Ex: Gdp+15"
+                  placeholder="Ex: 15"
                   className="w-full bg-[#120d09] border border-[#3d2a1c] focus:border-[#c5a059] rounded px-2.5 py-1.5 text-xs text-[#e6ddc5] placeholder:text-stone-600 font-mono outline-none transition-colors"
                 />
               </div>
