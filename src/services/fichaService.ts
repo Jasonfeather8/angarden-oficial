@@ -21,6 +21,7 @@ export interface MesaResumo {
   acessoMercadoEpico: boolean;
   ownerId: string | null;
   podeComprar: boolean;
+  podeNegociar: boolean;
   acessoMercadoArcano: boolean;
   acessoMercadoLendario: boolean;
   status: { vidaAtual: number; vidaMax: number; vigorAtual: number; vigorMax: number; north: number } | null;
@@ -71,6 +72,7 @@ interface AcervoFichaRow {
   acesso_mercado_arcano: boolean;
   acesso_mercado_lendario: boolean;
   pode_comprar: boolean;
+  pode_negociar: boolean;
   dados: FichaCompleta | null;
 }
 
@@ -93,6 +95,7 @@ interface FichaResumoRow {
   acesso_mercado_arcano: boolean;
   acesso_mercado_lendario: boolean;
   pode_comprar: boolean;
+  pode_negociar: boolean;
   vida_atual: string | null;
   vida_max: string | null;
   vigor_atual: string | null;
@@ -125,7 +128,7 @@ async function carregarAcervoBase(tenantId: string): Promise<AcervoBase> {
       .order('ordem', { ascending: true })
       .order('created_at', { ascending: true })
       .order('id', { ascending: true }),
-    supabase.from('fichas').select('character_id, tenant_id, edicao_liberada, acesso_mercado_epico, acesso_mercado_arcano, acesso_mercado_lendario, pode_comprar, dados').eq('tenant_id', tenantId),
+    supabase.from('fichas').select('character_id, tenant_id, edicao_liberada, acesso_mercado_epico, acesso_mercado_arcano, acesso_mercado_lendario, pode_comprar, pode_negociar, dados').eq('tenant_id', tenantId),
   ]);
   if (charactersResult.error) throw new Error('Não foi possível carregar o acervo: ' + charactersResult.error.message);
   if (fichasResult.error) throw new Error('Não foi possível carregar as fichas: ' + fichasResult.error.message);
@@ -143,6 +146,7 @@ function montarFichaDoAcervo(row: AcervoFichaRow): FichaCompleta | null {
   ficha.identidade.acesso_mercado_arcano = row.acesso_mercado_arcano ?? true;
   ficha.identidade.acesso_mercado_lendario = row.acesso_mercado_lendario ?? false;
   ficha.identidade.pode_comprar = row.pode_comprar ?? true;
+  ficha.identidade.pode_negociar = row.pode_negociar ?? true;
   ficha.identidade.tenant_id = row.tenant_id;
   return ficha;
 }
@@ -170,7 +174,7 @@ async function acervoResumoDoCliente(tenantId: string): Promise<AcervoResumo> {
       .order('id', { ascending: true }),
     supabase
       .from('fichas')
-      .select('character_id, edicao_liberada, acesso_mercado_epico, acesso_mercado_arcano, acesso_mercado_lendario, pode_comprar, nome_personagem:dados->identidade->>nome_personagem, imagem_url:dados->identidade->>imagem_url, historia:dados->identidade->>historia, raca:dados->identidade->>raca, nivel:dados->identidade->>nivel, xp:dados->identidade->>xp, dinheiro:dados->recursos->>dinheiro, vida_atual:dados->status->>vida_atual, vida_max:dados->status->>vida_max, vigor_atual:dados->status->>vigor_atual, vigor_max:dados->status->>vigor_max, north:dados->status->>north')
+      .select('character_id, edicao_liberada, acesso_mercado_epico, acesso_mercado_arcano, acesso_mercado_lendario, pode_comprar, pode_negociar, nome_personagem:dados->identidade->>nome_personagem, imagem_url:dados->identidade->>imagem_url, historia:dados->identidade->>historia, raca:dados->identidade->>raca, nivel:dados->identidade->>nivel, xp:dados->identidade->>xp, dinheiro:dados->recursos->>dinheiro, vida_atual:dados->status->>vida_atual, vida_max:dados->status->>vida_max, vigor_atual:dados->status->>vigor_atual, vigor_max:dados->status->>vigor_max, north:dados->status->>north')
       .eq('tenant_id', tenantId),
   ]);
   if (charactersResult.error) throw new Error('Não foi possível carregar o acervo: ' + charactersResult.error.message);
@@ -248,7 +252,7 @@ export const fichaService = {
 
     let fichaQuery = supabase
       .from('fichas')
-      .select('tenant_id, edicao_liberada, acesso_mercado_epico, acesso_mercado_arcano, acesso_mercado_lendario, pode_comprar, dados')
+      .select('tenant_id, edicao_liberada, acesso_mercado_epico, acesso_mercado_arcano, acesso_mercado_lendario, pode_comprar, pode_negociar, dados')
       .eq('character_id', characterId);
     if (tenantId) fichaQuery = fichaQuery.eq('tenant_id', tenantId);
     const { data, error } = await fichaQuery.maybeSingle();
@@ -261,6 +265,7 @@ export const fichaService = {
       ficha.identidade.acesso_mercado_arcano = data.acesso_mercado_arcano ?? true;
       ficha.identidade.acesso_mercado_lendario = data.acesso_mercado_lendario ?? false;
       ficha.identidade.pode_comprar = data.pode_comprar ?? true;
+      ficha.identidade.pode_negociar = data.pode_negociar ?? true;
       ficha.identidade.tenant_id = data.tenant_id;
       return ficha;
     }
@@ -402,6 +407,7 @@ export const fichaService = {
         acessoMercadoEpico: ficha?.acesso_mercado_epico ?? false,
         ownerId: character.created_by,
         podeComprar: ficha?.pode_comprar ?? true,
+        podeNegociar: ficha?.pode_negociar ?? true,
         acessoMercadoArcano: ficha?.acesso_mercado_arcano ?? true,
         acessoMercadoLendario: ficha?.acesso_mercado_lendario ?? false,
         status: temStatus
@@ -495,6 +501,7 @@ export const fichaService = {
         acesso_mercado_arcano: true,
         acesso_mercado_lendario: false,
         pode_comprar: true,
+        pode_negociar: true,
         historia: '',
       },
       atributos: {
@@ -611,6 +618,7 @@ export const fichaService = {
       acesso_mercado_arcano,
       acesso_mercado_lendario,
       pode_comprar,
+      pode_negociar,
       ...identidade
     } = ficha.identidade;
     const { identidade: _fichaIdentidade, ...restoFicha } = ficha;
@@ -627,6 +635,7 @@ export const fichaService = {
       row.acesso_mercado_arcano = acesso_mercado_arcano;
       row.acesso_mercado_lendario = acesso_mercado_lendario;
       row.pode_comprar = pode_comprar;
+      row.pode_negociar = pode_negociar;
     }
 
     const { error } = await supabase.from('fichas').upsert(row, { onConflict: 'character_id' });

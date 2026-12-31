@@ -5,6 +5,7 @@ interface TenantRow {
   id: string;
   nome: string;
   tipo: Tenant['tipo'];
+  permite_trocas: boolean;
   created_at: string;
 }
 

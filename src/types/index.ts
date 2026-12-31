@@ -36,6 +36,8 @@ export interface FichaIdentidade {
   acesso_mercado_lendario?: boolean;
   /** Autorização para comprar no Mercado. */
   pode_comprar?: boolean;
+  /** Autorização do Mestre para negociar (troca, venda e doação) itens deste personagem. */
+  pode_negociar?: boolean;
   historia?: string;
 }
 

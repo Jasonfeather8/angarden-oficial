@@ -1,51 +1,11 @@
 import React from 'react';
-import { Check, Pencil, RefreshCw, ScrollText, ShoppingCart, Sparkles, Store, Wand2, X } from 'lucide-react';
+import { Check, Handshake, Pencil, RefreshCw, ScrollText, ShoppingCart, Sparkles, Store, Wand2, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { GothicButton } from '../GothicButton';
 import { ToolbarButton } from '../ui/ToolbarButton';
+import { InterruptorPermissao } from './InterruptorPermissao';
 import type { CharacterRow } from './useMesaDoMestre';
 import type { CharacterPermissions, PermissionField } from './usePermissoesDaMesa';
-
-const InterruptorPermissao: React.FC<{
-  rotulo: string;
-  icon: React.ReactNode;
-  ativo: boolean;
-  disabled: boolean;
-  onToggle: (valor: boolean) => void;
-}> = ({ rotulo, icon, ativo, disabled, onToggle }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={ativo}
-    disabled={disabled}
-    onClick={() => onToggle(!ativo)}
-    className={clsx(
-      'flex w-full items-center justify-between gap-3 rounded-xs border px-3 py-2.5 text-left font-serif text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d1a85a] disabled:cursor-not-allowed disabled:opacity-60',
-      ativo
-        ? 'border-[#3e2d1d] bg-[#181008] text-[#dcd1ba] hover:border-[#80652e]'
-        : 'border-[#332619] bg-[#140d08] text-[#9b8370] hover:border-[#5a4225]'
-    )}
-  >
-    <span className="flex min-w-0 items-center gap-2">
-      <span aria-hidden="true" className={clsx('shrink-0', ativo ? 'text-[#d1a85a]' : 'text-[#7d6a56]')}>{icon}</span>
-      <span className="truncate">{rotulo}</span>
-    </span>
-    <span
-      aria-hidden="true"
-      className={clsx(
-        'relative h-5 w-9 shrink-0 rounded-full border transition-colors',
-        ativo ? 'border-[#a88d61] bg-[#5a3d16]' : 'border-[#3e2d1d] bg-[#1b120b]'
-      )}
-    >
-      <span
-        className={clsx(
-          'absolute top-[3px] h-3 w-3 rounded-full transition-all',
-          ativo ? 'left-[19px] bg-[#f3dfaa]' : 'left-[3px] bg-[#7d6a56]'
-        )}
-      />
-    </span>
-  </button>
-);
 
 export interface PermissoesDaMesaPanelProps {
   isOpen: boolean;
@@ -63,7 +23,7 @@ export interface PermissoesDaMesaPanelProps {
   onAbrirFicha: (characterId: string) => void;
 }
 
-/** Gaveta lateral de permissões: os cinco interruptores de cada ficha da mesa. */
+/** Gaveta lateral de permissões: os seis interruptores de cada ficha da mesa. */
 export const PermissoesDaMesaPanel: React.FC<PermissoesDaMesaPanelProps> = ({
   isOpen,
   onClose,
@@ -171,6 +131,17 @@ export const PermissoesDaMesaPanel: React.FC<PermissoesDaMesaPanelProps> = ({
                           onToggle={(valor) => onUpdatePermission(character, 'acessoMercadoLendario', valor)}
                         />
                       </div>
+                    </fieldset>
+
+                    <fieldset className="mt-4">
+                      <legend className="mb-2 font-cinzel text-[9px] uppercase tracking-[0.18em] text-[#a88d61]">Negociações</legend>
+                      <InterruptorPermissao
+                        rotulo="Negociar itens"
+                        icon={<Handshake className="h-4 w-4" />}
+                        ativo={characterPermissions.podeNegociar}
+                        disabled={isSaving}
+                        onToggle={(valor) => onUpdatePermission(character, 'podeNegociar', valor)}
+                      />
                     </fieldset>
                   </div>
                 );

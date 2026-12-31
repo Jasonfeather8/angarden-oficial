@@ -114,3 +114,27 @@ export interface PropostaDeTrocaInput {
   moedas?: number;
   mensagem?: string;
 }
+
+/** Proposta de negociação vista pelo Mestre da mesa, com os dois lados resolvidos. */
+export interface PropostaDaMesa {
+  id: string;
+  tipo: TipoProposta;
+  status: StatusProposta;
+  moedas: number;
+  valorCatalogo: number;
+  mensagem?: string;
+  itensOferecidos: ItemDaProposta[];
+  itensPedidos: ItemDaProposta[];
+  expiraEm: string;
+  criadaEm: string;
+  remetentePersonagem: string;
+  remetenteJogador: string;
+  destinatarioPersonagem: string;
+  destinatarioJogador: string;
+}
+
+/** Negociações do cliente: o total pendente e a lista para o Mestre acompanhar. */
+export interface NegociacoesDaMesa {
+  pendentes: number;
+  propostas: PropostaDaMesa[];
+}

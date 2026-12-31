@@ -1,6 +1,6 @@
 import React from 'react';
 import { clsx } from 'clsx';
-import { Coins, Pencil, ScrollText, ShoppingCart, Sparkles, Store, UserCog, Wand2 } from 'lucide-react';
+import { Coins, Handshake, Pencil, ScrollText, ShoppingCart, Sparkles, Store, UserCog, Wand2 } from 'lucide-react';
 import { BarraProgresso } from './ui/BarraProgresso';
 import { Skeleton } from './ui/Skeleton';
 import { ToolbarButton } from './ui/ToolbarButton';
@@ -18,6 +18,7 @@ export interface AventureiroMesa {
   acessoMercadoEpico: boolean;
   acessoMercadoArcano: boolean;
   acessoMercadoLendario: boolean;
+  podeNegociar: boolean;
   status: { vidaAtual: number; vidaMax: number; vigorAtual: number; vigorMax: number; north: number } | null;
 }
 
@@ -45,7 +46,7 @@ const SeloPermissao: React.FC<{ ativo: boolean; rotulo: string; icon: React.Reac
 );
 
 /**
- * Cartão de um personagem da mesa: retrato, vitais em barras, as cinco permissões
+ * Cartão de um personagem da mesa: retrato, vitais em barras, as seis permissões
  * em selos de leitura e ações opcionais do Mestre (cartão de leitura quando as ações do Mestre não são passadas).
  */
 export const CardAventureiroMesa: React.FC<CardAventureiroMesaProps> = ({
@@ -114,6 +115,7 @@ export const CardAventureiroMesa: React.FC<CardAventureiroMesaProps> = ({
       <div className="flex flex-wrap gap-1.5 border-t border-[#2e2216] px-4 py-3">
         <SeloPermissao ativo={aventureiro.edicaoLiberada} rotulo="Edição" icon={<Pencil className="h-3 w-3" />} />
         <SeloPermissao ativo={aventureiro.podeComprar} rotulo="Compra" icon={<ShoppingCart className="h-3 w-3" />} />
+        <SeloPermissao ativo={aventureiro.podeNegociar} rotulo="Negociação" icon={<Handshake className="h-3 w-3" />} />
         <SeloPermissao ativo={aventureiro.acessoMercadoEpico} rotulo="Épico" icon={<Store className="h-3 w-3" />} />
         <SeloPermissao ativo={aventureiro.acessoMercadoArcano} rotulo="Arcano" icon={<Wand2 className="h-3 w-3" />} />
         <SeloPermissao ativo={aventureiro.acessoMercadoLendario} rotulo="Lendário" icon={<Sparkles className="h-3 w-3" />} />

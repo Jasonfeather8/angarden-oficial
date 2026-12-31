@@ -3,7 +3,7 @@ import { fichaService } from '@/services/fichaService';
 import type { AventureiroMesa } from '../CardAventureiroMesa';
 import type { CharacterRow } from './useMesaDoMestre';
 
-export type PermissionField = 'edicaoLiberada' | 'acessoMercadoEpico' | 'acessoMercadoArcano' | 'acessoMercadoLendario' | 'podeComprar';
+export type PermissionField = 'edicaoLiberada' | 'acessoMercadoEpico' | 'acessoMercadoArcano' | 'acessoMercadoLendario' | 'podeComprar' | 'podeNegociar';
 
 export type CharacterPermissions = {
   edicaoLiberada: boolean;
@@ -11,6 +11,7 @@ export type CharacterPermissions = {
   acessoMercadoArcano: boolean;
   acessoMercadoLendario: boolean;
   podeComprar: boolean;
+  podeNegociar: boolean;
 };
 
 export type PermissionMap = Record<string, CharacterPermissions>;
@@ -49,7 +50,7 @@ export function usePermissoesDaMesa({
   const [focusId, setFocusId] = useState<string | null>(null);
   const [savingPermissionId, setSavingPermissionId] = useState<string | null>(null);
 
-  const seedPermissoes = characters.map((row) => `${row.id}:${row.edicaoLiberada}:${row.acessoMercadoEpico}:${row.acessoMercadoArcano}:${row.acessoMercadoLendario}:${row.podeComprar}`).join('|');
+  const seedPermissoes = characters.map((row) => `${row.id}:${row.edicaoLiberada}:${row.acessoMercadoEpico}:${row.acessoMercadoArcano}:${row.acessoMercadoLendario}:${row.podeComprar}:${row.podeNegociar}`).join('|');
 
   useEffect(() => {
     setPermissions(Object.fromEntries(characters.map((row) => [row.id, {
@@ -58,6 +59,7 @@ export function usePermissoesDaMesa({
       acessoMercadoArcano: row.acessoMercadoArcano,
       acessoMercadoLendario: row.acessoMercadoLendario,
       podeComprar: row.podeComprar,
+      podeNegociar: row.podeNegociar,
     }])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedPermissoes]);
@@ -68,6 +70,7 @@ export function usePermissoesDaMesa({
     acessoMercadoArcano: permissions[character.id]?.acessoMercadoArcano ?? character.acessoMercadoArcano,
     acessoMercadoLendario: permissions[character.id]?.acessoMercadoLendario ?? character.acessoMercadoLendario,
     podeComprar: permissions[character.id]?.podeComprar ?? character.podeComprar,
+    podeNegociar: permissions[character.id]?.podeNegociar ?? character.podeNegociar,
   }), [permissions]);
 
   const aventureiros = useMemo<AventureiroMesa[]>(() => characters.map((character) => {
@@ -85,6 +88,7 @@ export function usePermissoesDaMesa({
       acessoMercadoEpico: permissoes.acessoMercadoEpico,
       acessoMercadoArcano: permissoes.acessoMercadoArcano,
       acessoMercadoLendario: permissoes.acessoMercadoLendario,
+      podeNegociar: permissoes.podeNegociar,
       status: character.status,
     } satisfies AventureiroMesa;
   }), [characters, getPermissions, nomesPorJogador]);
@@ -104,7 +108,8 @@ export function usePermissoesDaMesa({
       || atual.acessoMercadoEpico !== character.acessoMercadoEpico
       || atual.acessoMercadoArcano !== character.acessoMercadoArcano
       || atual.acessoMercadoLendario !== character.acessoMercadoLendario
-      || atual.podeComprar !== character.podeComprar;
+      || atual.podeComprar !== character.podeComprar
+      || atual.podeNegociar !== character.podeNegociar;
   }).length, [characters, getPermissions]);
 
   /** A ficha aberta no painel sobe para o topo dos cartões e da própria lista. */
@@ -141,13 +146,15 @@ export function usePermissoesDaMesa({
           acessoMercadoArcano: character.acessoMercadoArcano,
           acessoMercadoLendario: character.acessoMercadoLendario,
           podeComprar: character.podeComprar,
+          podeNegociar: character.podeNegociar,
         };
         if (
           currentPermission.edicaoLiberada === nextPermission.edicaoLiberada &&
           currentPermission.acessoMercadoEpico === nextPermission.acessoMercadoEpico &&
           currentPermission.acessoMercadoArcano === nextPermission.acessoMercadoArcano &&
           currentPermission.acessoMercadoLendario === nextPermission.acessoMercadoLendario &&
-          currentPermission.podeComprar === nextPermission.podeComprar
+          currentPermission.podeComprar === nextPermission.podeComprar &&
+          currentPermission.podeNegociar === nextPermission.podeNegociar
         ) return;
 
         const ficha = await fichaService.getFicha(character.id);
@@ -156,6 +163,7 @@ export function usePermissoesDaMesa({
         ficha.identidade.acesso_mercado_arcano = nextPermission.acessoMercadoArcano;
         ficha.identidade.acesso_mercado_lendario = nextPermission.acessoMercadoLendario;
         ficha.identidade.pode_comprar = nextPermission.podeComprar;
+        ficha.identidade.pode_negociar = nextPermission.podeNegociar;
         const saved = await fichaService.saveFicha(character.id, ficha);
         if (!saved) throw new Error('Falha ao salvar permissões');
       }));

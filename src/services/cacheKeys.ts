@@ -33,6 +33,7 @@ export const cacheKeys = {
   pendenciasSociais: (userId?: string | null) => `amigos:pendencias:${userId ?? ''}`,
   itensNegociaveis: (characterId?: string | null) => `trocas:itens:${characterId ?? ''}`,
   propostasDeTroca: (characterId?: string | null) => `trocas:propostas:${characterId ?? ''}`,
+  propostasDaMesa: (tenantId?: string | null) => `trocas:mesa:${tenantId ?? ''}`,
   /** O acervo é global, mas o Administrador enxerga também o que está oculto. */
   biblioteca: (papel?: string | null) => `biblioteca:${papel ?? ''}`,
 };

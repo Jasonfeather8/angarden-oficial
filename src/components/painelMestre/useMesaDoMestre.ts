@@ -26,6 +26,7 @@ export type CharacterRow = {
   acessoMercadoArcano: boolean;
   acessoMercadoLendario: boolean;
   podeComprar: boolean;
+  podeNegociar: boolean;
   /** Vitais do motor; quando ainda não chegaram, vêm do último salvamento. */
   status: CharacterStatus | null;
 };
@@ -92,6 +93,7 @@ export function useMesaDoMestre({ isMaster, tenantId, onStatus }: UseMesaDoMestr
       acessoMercadoArcano: ficha?.identidade.acesso_mercado_arcano ?? item.acessoMercadoArcano,
       acessoMercadoLendario: ficha?.identidade.acesso_mercado_lendario ?? item.acessoMercadoLendario,
       podeComprar: ficha?.identidade.pode_comprar ?? item.podeComprar,
+      podeNegociar: ficha?.identidade.pode_negociar ?? item.podeNegociar,
       status: ficha
         ? {
             vidaAtual: Number(ficha.status.vida_atual) || 0,

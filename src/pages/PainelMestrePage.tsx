@@ -9,12 +9,14 @@ import { LimiteFichasModal } from '@/components/LimiteFichasModal';
 import { AcessoRestritoPanel } from '@/components/painelMestre/AcessoRestritoPanel';
 import { AcoesDoMestrePanel } from '@/components/painelMestre/AcoesDoMestrePanel';
 import { AventureirosDaMesaPanel } from '@/components/painelMestre/AventureirosDaMesaPanel';
+import { NegociacoesDaMesaPanel } from '@/components/painelMestre/NegociacoesDaMesaPanel';
 import { PermissoesDaMesaPanel } from '@/components/painelMestre/PermissoesDaMesaPanel';
 import { ResumoDaMesaPanel } from '@/components/painelMestre/ResumoDaMesaPanel';
 import { TesouroModal } from '@/components/painelMestre/TesouroModal';
 import { XpCondutaModal } from '@/components/painelMestre/XpCondutaModal';
 import { useMesaDoMestre } from '@/components/painelMestre/useMesaDoMestre';
 import { useModaisDaMesa } from '@/components/painelMestre/useModaisDaMesa';
+import { useNegociacoesDaMesa } from '@/components/painelMestre/useNegociacoesDaMesa';
 import { usePermissoesDaMesa } from '@/components/painelMestre/usePermissoesDaMesa';
 import { useTesouroForm } from '@/components/painelMestre/useTesouroForm';
 import { useXpCondutaForm } from '@/components/painelMestre/useXpCondutaForm';
@@ -34,6 +36,7 @@ export const PainelMestrePage: React.FC = () => {
   const [statusMessage, setStatusMessage] = useState('');
 
   const mesa = useMesaDoMestre({ isMaster, tenantId, onStatus: setStatusMessage });
+  const negociacoes = useNegociacoesDaMesa({ isMaster, tenantId, onStatus: setStatusMessage });
   const permissoes = usePermissoesDaMesa({
     characters: mesa.characters,
     nomesPorJogador: mesa.nomesPorJogador,
@@ -100,6 +103,18 @@ export const PainelMestrePage: React.FC = () => {
             onAjustarTesouro={tesouro.abrir}
             onPermissoes={permissoes.abrir}
             onRetry={mesa.refresh}
+          />
+
+          <NegociacoesDaMesaPanel
+            permiteTrocas={negociacoes.permiteTrocas}
+            salvandoTrocas={negociacoes.salvandoTrocas}
+            carregandoCliente={negociacoes.carregandoCliente}
+            onAlternarTrocas={negociacoes.alternarTrocas}
+            isLoading={negociacoes.isLoading}
+            loadError={negociacoes.loadError}
+            pendentes={negociacoes.pendentes}
+            propostas={negociacoes.propostas}
+            onRetry={negociacoes.refresh}
           />
         </div>
       </PageShell>

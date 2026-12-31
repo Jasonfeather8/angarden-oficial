@@ -41,6 +41,8 @@ export interface Tenant {
   id: string;
   nome: string;
   tipo: TenantType;
+  /** O Mestre liga e desliga as negociações entre os aventureiros deste cliente. */
+  permite_trocas: boolean;
   created_at: string;
 }
 

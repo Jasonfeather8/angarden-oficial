@@ -5,6 +5,8 @@ import type {
   ItemDaProposta,
   ItemDaPropostaInput,
   ItemNegociavel,
+  NegociacoesDaMesa,
+  PropostaDaMesa,
   PropostaDeTroca,
   PropostaDeTrocaInput,
 } from '@/types/social';
@@ -169,6 +171,46 @@ export async function venderItemAoMercado(characterId: string, itemId: string, q
     return Number(data) || 0;
   } catch (cause) {
     throw erro('vender o item ao mercado', cause);
+  }
+}
+
+type PropostaDaMesaRow = {
+  id: string; tipo: string; status: string; moedas: number | string; valor_catalogo: number | string;
+  itens_oferecidos: unknown; itens_pedidos: unknown; mensagem: string | null; expira_em: string;
+  criada_em: string; remetente_personagem: string; remetente_jogador: string;
+  destinatario_personagem: string; destinatario_jogador: string;
+};
+
+/** Negociações do cliente para o Painel do Mestre: pendentes e as últimas propostas. */
+export async function listarPropostasDaMesa(limite = 50): Promise<NegociacoesDaMesa> {
+  try {
+    const { data, error } = await withTimeout(Promise.resolve(supabase.rpc('listar_propostas_do_cliente', {
+      p_limite: limite,
+    })));
+    if (error) throw error;
+    const pacote = (data ?? {}) as { pendentes?: unknown; propostas?: unknown };
+    const linhas = Array.isArray(pacote.propostas) ? (pacote.propostas as PropostaDaMesaRow[]) : [];
+    return {
+      pendentes: Number(pacote.pendentes) || 0,
+      propostas: linhas.map((row) => ({
+        id: row.id,
+        tipo: row.tipo as PropostaDaMesa['tipo'],
+        status: row.status as PropostaDaMesa['status'],
+        moedas: Number(row.moedas) || 0,
+        valorCatalogo: Number(row.valor_catalogo) || 0,
+        mensagem: row.mensagem ?? undefined,
+        itensOferecidos: mapearItemProposta(row.itens_oferecidos),
+        itensPedidos: mapearItemProposta(row.itens_pedidos),
+        expiraEm: row.expira_em,
+        criadaEm: row.criada_em,
+        remetentePersonagem: row.remetente_personagem ?? '',
+        remetenteJogador: row.remetente_jogador ?? '',
+        destinatarioPersonagem: row.destinatario_personagem ?? '',
+        destinatarioJogador: row.destinatario_jogador ?? '',
+      })),
+    };
+  } catch (cause) {
+    throw erro('carregar as negociações da mesa', cause);
   }
 }
 
