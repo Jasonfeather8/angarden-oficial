@@ -56,6 +56,7 @@ function cancelarGravacaoAgendada() {
 function refsDeLookup(ficha: FichaCompleta): MercadoLookupRef[] {
   return [
     ...ficha.suporte.inventario.map((item) => ({ id: item.id, nome: item.item || item.nome })),
+    ...(ficha.suporte.itens_equipados ?? []).map((item) => ({ id: item.id, nome: item.item || item.nome })),
     { nome: ficha.suporte.armadura.nome },
     { nome: ficha.suporte.montaria?.nome },
     { nome: ficha.suporte.armamento.arma_primaria?.nome },

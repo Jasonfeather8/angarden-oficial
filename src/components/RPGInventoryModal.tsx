@@ -14,6 +14,8 @@ import {
   equiparItemNaFicha,
   desequiparItemDaFicha,
   descartarItemDoInventario,
+  consumirItemDaFicha,
+  DesfechoConsumo,
   OpcoesDescarteItem
 } from '../services/inventarioService';
 
@@ -293,23 +295,37 @@ export const RPGInventoryModal: React.FC<RPGInventoryModalProps> = ({
     return Boolean(nome && nome.toLowerCase() !== 'novo item');
   });
 
-  const handleEquipar = async (mercItem: MercadoItem, slot?: string) => {
+  const handleEquipar = async (mercItem: MercadoItem, slot?: string): Promise<string> => {
     const slotFinal = slot ?? targetSlot;
+    let mensagem = '';
     if (onUpdateFicha) {
-      onUpdateFicha((prev) => equiparItemNaFicha(prev, mercItem, slotFinal).fichaAtualizada);
+      onUpdateFicha((prev) => {
+        const resultado = equiparItemNaFicha(prev, mercItem, slotFinal);
+        mensagem = resultado.mensagem;
+        return resultado.fichaAtualizada;
+      });
     } else {
-      const { fichaAtualizada } = equiparItemNaFicha(ficha, mercItem, slotFinal);
-      onUpdateInventario(fichaAtualizada.suporte.inventario);
+      const resultado = equiparItemNaFicha(ficha, mercItem, slotFinal);
+      mensagem = resultado.mensagem;
+      onUpdateInventario(resultado.fichaAtualizada.suporte.inventario);
     }
+    return mensagem;
   };
 
-  const handleDesequipar = async (slot: string) => {
+  const handleDesequipar = async (slot: string): Promise<string> => {
+    let mensagem = '';
     if (onUpdateFicha) {
-      onUpdateFicha((prev) => desequiparItemDaFicha(prev, slot).fichaAtualizada);
+      onUpdateFicha((prev) => {
+        const resultado = desequiparItemDaFicha(prev, slot);
+        mensagem = resultado.mensagem;
+        return resultado.fichaAtualizada;
+      });
     } else {
-      const { fichaAtualizada } = desequiparItemDaFicha(ficha, slot);
-      onUpdateInventario(fichaAtualizada.suporte.inventario);
+      const resultado = desequiparItemDaFicha(ficha, slot);
+      mensagem = resultado.mensagem;
+      onUpdateInventario(resultado.fichaAtualizada.suporte.inventario);
     }
+    return mensagem;
   };
 
   const handleDescartar = async (mercItem: MercadoItem, opcoes?: OpcoesDescarteItem): Promise<DesfechoDescarte> => {
@@ -332,43 +348,25 @@ export const RPGInventoryModal: React.FC<RPGInventoryModalProps> = ({
     return { descartado: true, mensagem: descarte.mensagem };
   };
 
-  const handleConsumir = async (mercItem: MercadoItem) => {
-    if (onUpdateFicha) {
-      onUpdateFicha((prev) => {
-        const inv = [...(prev.suporte.inventario || [])];
-        const idx = inv.findIndex((i) => i.id === mercItem.id || i.item === mercItem.nome);
-        if (idx !== -1) {
-          const q = (inv[idx].quantidade || 1) - 1;
-          if (q <= 0) {
-            inv.splice(idx, 1);
-          } else {
-            inv[idx] = { ...inv[idx], quantidade: q };
-          }
-        }
-        return {
-          ...prev,
-          suporte: {
-            ...prev.suporte,
-            inventario: inv,
-          },
-        };
-      });
-    } else {
-      const inv = [...(ficha.suporte.inventario || [])];
-      const idx = inv.findIndex((i) => i.id === mercItem.id || i.item === mercItem.nome);
-      if (idx !== -1) {
-        const q = (inv[idx].quantidade || 1) - 1;
-        if (q <= 0) {
-          inv.splice(idx, 1);
-        } else {
-          inv[idx] = { ...inv[idx], quantidade: q };
-        }
-        onUpdateInventario(inv);
-      }
+  const handleConsumir = async (mercItem: MercadoItem): Promise<DesfechoConsumo> => {
+    const resultado = consumirItemDaFicha(ficha, mercItem);
+    // Nada casou: devolve o aviso sem gravar a ficha, para o modal explicar o motivo
+    // em vez de fechar anunciando um consumo que não aconteceu.
+    if (!resultado.consumido) {
+      return { consumido: false, mensagem: resultado.mensagem };
     }
+
+    if (onUpdateFicha) {
+      onUpdateFicha(() => resultado.fichaAtualizada);
+    } else {
+      onUpdateInventario(resultado.fichaAtualizada.suporte.inventario);
+    }
+
     setItemParaDetalhes(null);
     setItemSelecionado(null);
     if (hoveredItem?.id === mercItem.id) setHoveredItem(null);
+
+    return { consumido: true, mensagem: resultado.mensagem };
   };
 
   const itemsMapeados = rawInventario.map((it, idx) => {

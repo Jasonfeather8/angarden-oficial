@@ -4,6 +4,30 @@ import { consultarLookupDeItens } from '@/services/mercadoService';
 import { numeroDoDano } from '@/utils/numeroDoDano';
 
 const ALJAVA_MAX = 48;
+export const LIMITE_ITENS_EQUIPADOS = 5;
+
+function devolverItemEquipadoAoInventario(inventario: FichaCompleta['suporte']['inventario'], item: any): void {
+  const nome = String(item?.item || item?.nome || '').trim();
+  const existente = inventario.find((linha) =>
+    String(linha.item || linha.nome || '').trim().toLowerCase() === nome.toLowerCase()
+  );
+  if (existente) {
+    existente.quantidade = (Number(existente.quantidade) || 1) + 1;
+    return;
+  }
+  inventario.push({
+    ...item,
+    id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    item: nome,
+    nome,
+    quantidade: 1,
+  });
+}
+
+export interface DesfechoConsumo {
+  consumido: boolean;
+  mensagem: string;
+}
 
 export function quantidadeNaAljava(flecha: any): number {
   const nome = String(flecha?.nome || '').trim();
@@ -395,7 +419,7 @@ export function determinarSlotsEquipamento(
   ficha: FichaCompleta,
   itemMercadoria: MercadoItem | any
 ): {
-  tipo: 'arma' | 'armadura' | 'escudo' | 'arco_ld' | 'projetil' | 'consumivel' | 'montaria' | 'outro';
+  tipo: 'arma' | 'armadura' | 'escudo' | 'arco_ld' | 'projetil' | 'consumivel' | 'montaria' | 'item_comum' | 'outro';
   slotsDisponiveis: { slot: string; label: string; itemAtualNome?: string }[];
 } {
   const cat = String(itemMercadoria.categoria || '').toLowerCase();
@@ -525,8 +549,16 @@ export function determinarSlotsEquipamento(
     return {
       tipo: 'consumivel',
       slotsDisponiveis: [
-        { slot: 'consumir', label: 'Consumir / Usar Item' }
+        { slot: 'consumir', label: 'Consumir / Usar Item' },
+        { slot: 'itens_equipados', label: 'Itens Equipados' },
       ]
+    };
+  }
+
+  if (!/^(epico|arcano|lendario)_/i.test(cat)) {
+    return {
+      tipo: 'item_comum',
+      slotsDisponiveis: [{ slot: 'itens_equipados', label: 'Itens Equipados' }],
     };
   }
 
@@ -543,7 +575,7 @@ export function equiparItemNaFicha(
   ficha: FichaCompleta,
   itemMercadoria: MercadoItem | any,
   slotDesejado?: string
-): { fichaAtualizada: FichaCompleta; mensagem: string } {
+): { fichaAtualizada: FichaCompleta; mensagem: string; itemDevolvido?: string } {
   const novaFicha: FichaCompleta = JSON.parse(JSON.stringify(ficha));
   if (!novaFicha.suporte) novaFicha.suporte = {} as any;
   if (!novaFicha.suporte.armamento) novaFicha.suporte.armamento = {} as any;
@@ -613,22 +645,8 @@ export function equiparItemNaFicha(
     }
   }
 
-  // 1. Remove ou decrementa o item equipado do inventário
-  const itemIndex = inventario.findIndex((it) =>
-    (itemMercadoria.id && it.id === itemMercadoria.id) ||
-    it.item?.toLowerCase() === nomeLower
-  );
-
-  if (itemIndex >= 0 && !(slotDesejado === 'flecha' || (!slotDesejado && isProjetil))) {
-    const it = inventario[itemIndex];
-    if (it.quantidade && it.quantidade > 1) {
-      it.quantidade -= 1;
-    } else {
-      inventario.splice(itemIndex, 1);
-    }
-  }
-
   let mensagem = `Equipado: ${nomeItem}`;
+  let itemDevolvido: string | undefined;
 
   const isEscudo = !isMontaria && (
     cat === 'mercado_escudos' ||
@@ -679,6 +697,19 @@ export function equiparItemNaFicha(
 
   const isCorpoACorpo = isArma && !isLd && !isEscudo;
 
+  if (slotDesejado === 'itens_equipados') {
+    if (isMontaria) throw new Error('Montarias não entram nos Itens Equipados.');
+    if (isArma || isArmadura || isEscudo || isLd || isProjetil) {
+      throw new Error('Apenas itens gerais e consumíveis entram nos Itens Equipados.');
+    }
+    const jaEquipado = (novaFicha.suporte.itens_equipados ?? []).some((it) =>
+      String(it.item || it.nome || '').trim().toLowerCase() === nomeLower
+    );
+    if (jaEquipado) {
+      return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: `${nomeItem} já está equipado.` };
+    }
+  }
+
   // Valida se o tipo do item é compatível com o espaço de destino escolhido na ficha
   if (slotDesejado) {
     if (slotDesejado === 'flecha' && !isProjetil) {
@@ -699,6 +730,17 @@ export function equiparItemNaFicha(
     if (slotDesejado === 'segunda_arma' && !(isCorpoACorpo || isEscudo)) {
       throw new Error('Apenas armas corpo a corpo ou escudos podem ser equipados na Segunda Arma.');
     }
+  }
+
+  // 1. Remove ou decrementa o item equipado do inventário, após validar o destino.
+  const itemIndex = inventario.findIndex((it) =>
+    (itemMercadoria.id && it.id === itemMercadoria.id) ||
+    it.item?.toLowerCase() === nomeLower
+  );
+  if (itemIndex >= 0 && !(slotDesejado === 'flecha' || (!slotDesejado && isProjetil))) {
+    const it = inventario[itemIndex];
+    if (it.quantidade && it.quantidade > 1) it.quantidade -= 1;
+    else inventario.splice(itemIndex, 1);
   }
 
   const isSlotArmamento = slotDesejado === 'arma_primaria' || slotDesejado === 'segunda_arma' || slotDesejado === 'arma_suporte';
@@ -1004,12 +1046,45 @@ export function equiparItemNaFicha(
     const slotLabel = slotFinal === 'arma_primaria' ? 'Arma Primária' : slotFinal === 'segunda_arma' ? 'Segunda Arma' : 'Arma de Suporte';
     mensagem = `${nomeItem} equipada em ${slotLabel}!`;
 
+  } else if (slotDesejado === 'itens_equipados' || (!slotDesejado && !isEscudo && !isArma && !isLd && !isArmadura && !isProjetil)) {
+    novaFicha.suporte.itens_equipados ??= [];
+    novaFicha.suporte.itens_equipados.push({
+      id: `eq-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      item: nomeItem,
+      nome: nomeItem,
+      peso: typeof itemMercadoria.peso === 'number' ? itemMercadoria.peso : parseFloat(String(itemMercadoria.peso || 0)) || 0,
+      quantidade: 1,
+      descricao: itemMercadoria.descricao || itemMercadoria.informacoes || '',
+      descricao_completa: itemMercadoria.descricao_completa || itemMercadoria.descricao || itemMercadoria.informacoes,
+      citacao: itemMercadoria.citacao || itemMercadoria.informacoes,
+      informacoes: itemMercadoria.informacoes || itemMercadoria.citacao,
+      categoria: itemMercadoria.categoria || 'mercado_geral',
+      subcategoria: itemMercadoria.subcategoria,
+      tipo: itemMercadoria.tipo,
+      material: itemMercadoria.material,
+      preco: itemMercadoria.preco,
+      efeito: itemMercadoria.efeito,
+      efeito_resumo: itemMercadoria.efeito_resumo,
+      efeito_completo: itemMercadoria.efeito_completo,
+      requisitos: itemMercadoria.requisitos,
+      is_raro: itemMercadoria.is_raro,
+      is_epico: itemMercadoria.is_epico,
+      imagem_url: itemMercadoria.imagem_url,
+      icone_tipo: itemMercadoria.icone_tipo,
+    });
+    if (novaFicha.suporte.itens_equipados.length > LIMITE_ITENS_EQUIPADOS) {
+      const antigo = novaFicha.suporte.itens_equipados.shift()!;
+      itemDevolvido = String(antigo.item || antigo.nome || '').trim();
+      devolverItemEquipadoAoInventario(inventario, antigo);
+      mensagem = `Equipado: ${nomeItem}! Limite de ${LIMITE_ITENS_EQUIPADOS} itens equipados: ${itemDevolvido} voltou para a mochila.`;
+    }
+
   } else {
     mensagem = `${nomeItem} ativado no inventário.`;
   }
 
   const fichaCalculada = fichaService.calcularEngine(novaFicha);
-  return { fichaAtualizada: fichaCalculada, mensagem };
+  return { fichaAtualizada: fichaCalculada, mensagem, ...(itemDevolvido !== undefined ? { itemDevolvido } : {}) };
 }
 
 /** Espaços da ficha que podem estar ocupados por um equipamento. */
@@ -1039,7 +1114,57 @@ export function detectarSlotEquipado(ficha: FichaCompleta, itemMercadoria: Merca
   for (const slot of SLOTS_EQUIPAVEIS) {
     if (nomeDoItemEquipado(lerItemEquipado(ficha, slot)).toLowerCase() === nome) return slot;
   }
+  const itemEquipado = (ficha.suporte.itens_equipados ?? []).find((item) =>
+    String(item.item || item.nome || '').trim().toLowerCase() === nome
+  );
+  if (itemEquipado) return `itens_equipados:${itemEquipado.id}`;
   return null;
+}
+
+export function consumirItemDaFicha(
+  ficha: FichaCompleta,
+  itemMercadoria: MercadoItem | any
+): { fichaAtualizada: FichaCompleta; mensagem: string; consumido: boolean } {
+  const novaFicha: FichaCompleta = JSON.parse(JSON.stringify(ficha));
+  const nome = String(itemMercadoria?.nome || itemMercadoria?.item || '').trim();
+  const idAlvo = String(itemMercadoria?.id || '').trim();
+  const nomeNormalizado = nome.toLowerCase();
+  const porId = (item: any) => Boolean(idAlvo && String(item.id || '') === idAlvo);
+  const porNome = (item: any) =>
+    String(item.item || item.nome || '').trim().toLowerCase() === nomeNormalizado;
+  const itensEquipados = novaFicha.suporte.itens_equipados ?? [];
+  const inventario = novaFicha.suporte.inventario ?? [];
+  // O id manda: consome exatamente a linha que o jogador abriu (mochila ou equipado).
+  // Sem id (item vindo do catálogo), prefere o que está equipado e depois a mochila.
+  const idNaMochila = idAlvo ? inventario.findIndex(porId) : -1;
+  const idEquipado = idAlvo ? itensEquipados.findIndex(porId) : -1;
+  const lista = idNaMochila >= 0
+    ? inventario
+    : idEquipado >= 0
+      ? itensEquipados
+      : itensEquipados.some(porNome)
+        ? itensEquipados
+        : inventario;
+  const index = lista.findIndex(idNaMochila >= 0 || idEquipado >= 0 ? porId : porNome);
+
+  if (index < 0) {
+    return {
+      fichaAtualizada: fichaService.calcularEngine(novaFicha),
+      consumido: false,
+      mensagem: `Nada foi consumido: "${nome}" não está na mochila nem equipado.`,
+    };
+  }
+
+  const quantidade = Number(lista[index].quantidade) || 1;
+  if (quantidade <= 1) lista.splice(index, 1);
+  else lista[index].quantidade = quantidade - 1;
+  if (lista === itensEquipados) novaFicha.suporte.itens_equipados = itensEquipados;
+
+  return {
+    fichaAtualizada: fichaService.calcularEngine(novaFicha),
+    consumido: true,
+    mensagem: `${nome} consumido com sucesso!`,
+  };
 }
 
 /**
@@ -1053,6 +1178,18 @@ export function desequiparItemDaFicha(
   const novaFicha: FichaCompleta = JSON.parse(JSON.stringify(ficha));
   if (!novaFicha.suporte) return { fichaAtualizada: novaFicha, mensagem: 'Ficha sem suporte' };
   if (!novaFicha.suporte.inventario) novaFicha.suporte.inventario = [];
+
+  if (slot.startsWith('itens_equipados:')) {
+    const id = slot.slice('itens_equipados:'.length);
+    const itensEquipados = novaFicha.suporte.itens_equipados ?? [];
+    const index = itensEquipados.findIndex((item) => item.id === id);
+    if (index < 0) return { fichaAtualizada: novaFicha, mensagem: 'Nenhum equipamento neste espaço.' };
+    const [item] = itensEquipados.splice(index, 1);
+    novaFicha.suporte.itens_equipados = itensEquipados;
+    devolverItemEquipadoAoInventario(novaFicha.suporte.inventario, item);
+    const nome = String(item.item || item.nome || '').trim();
+    return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: `${nome} voltou para a mochila!` };
+  }
 
   const equipado = lerItemEquipado(novaFicha, slot);
   const nomeItem = nomeDoItemEquipado(equipado);

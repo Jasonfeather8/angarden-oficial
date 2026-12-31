@@ -28,7 +28,9 @@ import {
   ScrollText,
   Users,
   UserPlus,
-  Target
+  Target,
+  ShieldCheck,
+  ShieldOff
 } from 'lucide-react';
 import { useFichaStore } from '../store/useFichaStore';
 import { useAuthorization } from '../hooks/useAuthorization';
@@ -49,7 +51,11 @@ import {
   recarregarAljava,
   quantidadeNaAljava,
   contarFlechasNoInventario,
-  isItemArmaOuArmadura
+  isItemArmaOuArmadura,
+  LIMITE_ITENS_EQUIPADOS,
+  consumirItemDaFicha,
+  determinarSlotsEquipamento,
+  DesfechoConsumo
 } from '../services/inventarioService';
 import { enviarImagem } from '../services/mediaService';
 import { getLearnedSpellIds, setLearnedSpell, listarMagiasPorIds } from '../services/grimorioService';
@@ -77,6 +83,8 @@ export const FichaTecnicaPage: React.FC = () => {
   const [isItemDetailsOpen, setIsItemDetailsOpen] = useState(false);
   const [selectedInventoryItem, setSelectedInventoryItem] = useState<any>(null);
   const [itemParaDetalhesFicha, setItemParaDetalhesFicha] = useState<MercadoItem | null>(null);
+  const [avisoItens, setAvisoItens] = useState<string | null>(null);
+  const avisoItensTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [inventoryModalCategory, setInventoryModalCategory] = useState<string>('all');
   const [equipTargetSlot, setEquipTargetSlot] = useState<'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld' | 'flecha' | 'armadura' | null>(null);
   const characterId = useFichaStore((state) => state.characterId);
@@ -181,8 +189,18 @@ export const FichaTecnicaPage: React.FC = () => {
   }, []);
 
   useEffect(() => () => {
+    if (avisoItensTimerRef.current) clearTimeout(avisoItensTimerRef.current);
     void useFichaStore.getState().salvarPendente();
   }, []);
+
+  const mostrarAvisoItens = (mensagem: string) => {
+    if (avisoItensTimerRef.current) clearTimeout(avisoItensTimerRef.current);
+    setAvisoItens(mensagem);
+    avisoItensTimerRef.current = setTimeout(() => {
+      setAvisoItens(null);
+      avisoItensTimerRef.current = null;
+    }, 4000);
+  };
 
   // Itens consumíveis e gerais exibidos na tabela rápida da folha (Hook incondicional chamado no topo)
   const itensConsumiveisEOutros = useMemo(() => {
@@ -912,9 +930,15 @@ export const FichaTecnicaPage: React.FC = () => {
     setItemParaDetalhesFicha(mercItem);
   };
 
-  const handleEquiparFicha = async (mercItem: MercadoItem, slot?: string) => {
+  const handleEquiparFicha = async (mercItem: MercadoItem, slot?: string): Promise<string | undefined> => {
     const slotFinal = slot ?? equipTargetSlot ?? undefined;
-    updateFicha((prev) => equiparItemNaFicha(prev, mercItem, slotFinal).fichaAtualizada);
+    let mensagem: string | undefined;
+    updateFicha((prev) => {
+      const resultado = equiparItemNaFicha(prev, mercItem, slotFinal);
+      mensagem = resultado.mensagem;
+      return resultado.fichaAtualizada;
+    });
+    return mensagem;
   };
 
   const handleDesequiparFicha = async (slot: string) => {
@@ -940,27 +964,26 @@ export const FichaTecnicaPage: React.FC = () => {
     return { descartado: true, mensagem: descarte.mensagem };
   };
 
-  const handleConsumirFicha = async (mercItem: MercadoItem) => {
-    updateFicha((prev) => {
-      const inv = [...(prev.suporte.inventario || [])];
-      const idx = inv.findIndex((i) => i.id === mercItem.id || i.item === mercItem.nome);
-      if (idx !== -1) {
-        const q = (inv[idx].quantidade || 1) - 1;
-        if (q <= 0) {
-          inv.splice(idx, 1);
-        } else {
-          inv[idx] = { ...inv[idx], quantidade: q };
-        }
-      }
-      return {
-        ...prev,
-        suporte: {
-          ...prev.suporte,
-          inventario: inv,
-        },
-      };
-    });
+  const handleConsumirFicha = async (mercItem: MercadoItem): Promise<DesfechoConsumo> => {
+    const resultado = consumirItemDaFicha(ficha, mercItem);
+    if (!resultado.consumido) return { consumido: false, mensagem: resultado.mensagem };
+    updateFicha(() => resultado.fichaAtualizada);
     setItemParaDetalhesFicha(null);
+    return { consumido: true, mensagem: resultado.mensagem };
+  };
+
+  const handleEquiparItemDaLinha = (item: any) => {
+    let mensagem = '';
+    updateFicha((prev) => {
+      const resultado = equiparItemNaFicha(prev, converterInventarioParaMercadoItem(item), 'itens_equipados');
+      mensagem = resultado.mensagem;
+      return resultado.fichaAtualizada;
+    });
+    if (mensagem) mostrarAvisoItens(mensagem);
+  };
+
+  const handleDesequiparItemDaLinha = (item: any) => {
+    updateFicha((prev) => desequiparItemDaFicha(prev, `itens_equipados:${item.id}`).fichaAtualizada);
   };
 
   const handleOpenItemCatalog = (_itemTargetId?: string) => {
@@ -2776,6 +2799,9 @@ export const FichaTecnicaPage: React.FC = () => {
               <div className={`${theme.bannerBg} text-center py-1 font-cinzel font-bold text-xs uppercase tracking-widest rounded-t-xl flex items-center justify-between px-3 shadow-xs`}>
                 <span>Itens</span>
                 <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-cinzel text-[#f2dfa8]/80">
+                    Equipados: {ficha.suporte.itens_equipados?.length ?? 0}/{LIMITE_ITENS_EQUIPADOS}
+                  </span>
                   <button
                     type="button"
                     onClick={handleAddInventario}
@@ -2788,6 +2814,7 @@ export const FichaTecnicaPage: React.FC = () => {
               </div>
 
               <div className={`${theme.boxBg} p-2.5 rounded-b-xl space-y-1 shadow-xs`}>
+                {avisoItens && <div className="text-[10px] font-cinzel text-[#f2dfa8]">{avisoItens}</div>}
                 <div className={`grid grid-cols-12 gap-1.5 text-[9px] font-cinzel font-bold ${theme.textTitle} uppercase border-b ${theme.tableBorder} pb-1.5 px-0.5`}>
                   <span className="col-span-3">Item</span>
                   <span className="col-span-1 text-center">Peso</span>
@@ -2797,6 +2824,40 @@ export const FichaTecnicaPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5 max-h-72 overflow-y-auto custom-scrollbar pr-1">
+                  {(ficha.suporte.itens_equipados ?? []).map((it) => (
+                    <div key={it.id} className="grid grid-cols-12 gap-1.5 items-center rounded-lg border border-[#c5a059]/40 px-0.5 py-0.5">
+                      <div className="col-span-3 min-w-0">
+                        <div className={`truncate text-xs font-serif ${theme.textTitle}`} title={it.item || it.nome || ''}>{it.item || it.nome}</div>
+                        <span className="font-cinzel text-[8px] text-[#c5a059]">Equipado</span>
+                      </div>
+                      <span className={`col-span-1 text-center text-xs font-bold ${theme.textTitle}`}>{it.peso}</span>
+                      <span className={`col-span-1 text-center text-xs font-bold ${theme.textTitle}`}>{it.quantidade ?? 1}</span>
+                      <span
+                        className={`col-span-6 truncate text-xs font-serif italic ${theme.textTitle}`}
+                        title={it.descricao_completa || it.descricao || ''}
+                      >
+                        {it.descricao || it.descricao_completa || ''}
+                      </span>
+                      <div className="col-span-1 flex items-center justify-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenItemDetails(it)}
+                          title="Visualizar Detalhes Completos do Item"
+                          className="w-[18px] h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
+                        >
+                          <Eye size={10} strokeWidth={2} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDesequiparItemDaLinha(it)}
+                          title="Desequipar (volta para a mochila)"
+                          className="w-[18px] h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
+                        >
+                          <ShieldOff size={12} strokeWidth={2} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                   {itensConsumiveisEOutros.map((it) => (
                     <div key={it.id} className="grid grid-cols-12 gap-1.5 items-center">
                       <input
@@ -2847,6 +2908,16 @@ export const FichaTecnicaPage: React.FC = () => {
                           >
                             <Package size={10} strokeWidth={2} />
                           </button>
+                          {determinarSlotsEquipamento(ficha, converterInventarioParaMercadoItem(it)).slotsDisponiveis.some((slot) => slot.slot === 'itens_equipados') && (
+                            <button
+                              type="button"
+                              onClick={() => handleEquiparItemDaLinha(it)}
+                              title="Equipar este item (conta na Carga)"
+                              className="w-[18px] h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
+                            >
+                              <ShieldCheck size={10} strokeWidth={2} />
+                            </button>
+                          )}
                         </div>
                       </div>
                       <button

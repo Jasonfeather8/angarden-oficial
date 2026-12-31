@@ -102,6 +102,40 @@ export interface FichaTreinamento {
   nh_calculado: number;
 }
 
+export interface ItemInventarioFicha {
+  id: string;
+  item: string;
+  nome?: string;
+  peso: number;
+  quantidade?: number;
+  descricao: string;
+  descricao_completa?: string;
+  categoria?: string;
+  subcategoria?: string;
+  tipo?: string;
+  material?: string;
+  preco?: number;
+  dano?: string | number;
+  dano_arma?: string | number;
+  ponta?: string;
+  resist?: number;
+  tensao?: number | string;
+  prec?: number | string;
+  velocidade?: number | string;
+  rd_base?: number;
+  rd_por_peca?: any;
+  efeito?: string;
+  efeito_resumo?: string;
+  efeito_completo?: string;
+  citacao?: string;
+  informacoes?: string;
+  requisitos?: string;
+  is_raro?: boolean;
+  is_epico?: boolean;
+  imagem_url?: string;
+  icone_tipo?: string;
+}
+
 export interface FichaCompleta {
   identidade: FichaIdentidade;
   atributos: FichaAtributos;
@@ -158,7 +192,8 @@ export interface FichaCompleta {
       arco_ld?: { nome?: string; dano?: string; dano_flecha?: string; dano_total?: string; prec?: number; tensao?: number; peso?: number; preco?: number; efeito?: string; efeito_resumo?: string; categoria?: string; subcategoria?: string; tipo?: string; material?: string; efeito_completo?: string; requisitos?: string; descricao?: string; citacao?: string; informacoes?: string; is_epico?: boolean; imagem_url?: string; icone_tipo?: string };
       flecha?: { nome?: string; dano?: string; quantidade?: number; peso?: number; preco?: number; ponta?: string; efeito?: string; efeito_resumo?: string; efeito_completo?: string; categoria?: string; subcategoria?: string; tipo?: string; material?: string; requisitos?: string; descricao?: string; citacao?: string; informacoes?: string; is_epico?: boolean; imagem_url?: string; icone_tipo?: string };
     };
-    inventario: Array<{ id: string; item: string; nome?: string; peso: number; quantidade?: number; descricao: string; descricao_completa?: string; categoria?: string; subcategoria?: string; tipo?: string; material?: string; preco?: number; dano?: string | number; dano_arma?: string | number; ponta?: string; resist?: number; tensao?: number | string; prec?: number | string; velocidade?: number | string; rd_base?: number; rd_por_peca?: any; efeito?: string; efeito_resumo?: string; efeito_completo?: string; citacao?: string; informacoes?: string; requisitos?: string; is_raro?: boolean; is_epico?: boolean; imagem_url?: string; icone_tipo?: string }>;
+    inventario: ItemInventarioFicha[];
+    itens_equipados?: ItemInventarioFicha[];
     ext_per: {
       north_ext: number;
       north_per: number;

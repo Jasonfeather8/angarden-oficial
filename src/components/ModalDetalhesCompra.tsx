@@ -10,6 +10,7 @@ import {
   OpcoesDescarteItem,
   quantidadeNaAljava,
   unidadesDescartaveisDoItem,
+  DesfechoConsumo,
 } from '../services/inventarioService';
 import { loteDeCompra, custoDaCompra, LOTE_PROJETEIS, MAX_UNIDADES_PROJETEIS } from '../services/mercadoService';
 import { Coins, Weight, Shield, Swords, Sparkles, AlertCircle, CheckCircle2, Lock, Edit3, Trash2, Crosshair, Package } from 'lucide-react';
@@ -42,10 +43,10 @@ export interface ModalDetalhesCompraProps {
   // Modo Inventário
   origem?: 'mercado' | 'inventario';
   ficha?: FichaCompleta | null;
-  onEquipar?: (item: MercadoItem, slot?: string) => Promise<void> | void;
-  onDesequipar?: (slot: string) => Promise<void> | void;
+  onEquipar?: (item: MercadoItem, slot?: string) => Promise<string | void> | string | void;
+  onDesequipar?: (slot: string) => Promise<string | void> | string | void;
   onDescartar?: (item: MercadoItem, opcoes?: OpcoesDescarteItem) => Promise<DesfechoDescarte | void> | DesfechoDescarte | void;
-  onConsumir?: (item: MercadoItem) => Promise<void> | void;
+  onConsumir?: (item: MercadoItem) => Promise<DesfechoConsumo | void> | DesfechoConsumo | void;
 }
 
 const valorDetalhe = (value: string | number | undefined | null): string => {
@@ -309,8 +310,11 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      await onEquipar(item);
-      setSuccessMsg(`Equipado com sucesso: ${item.nome}!`);
+      const destinoSlot = slotsEquip.slotsDisponiveis.find((slot) => slot.slot === 'itens_equipados')?.slot;
+      const mensagemDevolvida = await onEquipar(item, destinoSlot);
+      setSuccessMsg(typeof mensagemDevolvida === 'string' && mensagemDevolvida
+        ? mensagemDevolvida
+        : `Equipado com sucesso: ${item.nome}!`);
       setTimeout(() => {
         setSuccessMsg(null);
         setLoading(false);
@@ -328,8 +332,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      await onDesequipar(slotEquipado);
-      setSuccessMsg(`Desequipado: ${item.nome} voltou para a mochila!`);
+      const mensagem = await onDesequipar(slotEquipado);
+      setSuccessMsg(typeof mensagem === 'string' && mensagem ? mensagem : `Desequipado: ${item.nome} voltou para a mochila!`);
       setTimeout(() => {
         setSuccessMsg(null);
         setLoading(false);
@@ -380,8 +384,13 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      await onConsumir(item);
-      setSuccessMsg(`Item consumido com sucesso!`);
+      const desfecho = await onConsumir(item);
+      if (desfecho && desfecho.consumido === false) {
+        setErrorMsg(desfecho.mensagem);
+        setLoading(false);
+        return;
+      }
+      setSuccessMsg(desfecho?.mensagem || 'Item consumido com sucesso!');
       setTimeout(() => {
         setSuccessMsg(null);
         setLoading(false);
@@ -849,7 +858,7 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                   <Shield size={16} className="text-[#c5a059]" />
                   <span className="text-[#a88d61] font-cinzel uppercase tracking-wider font-semibold">Equipado em:</span>
                   <span className="font-cinzel font-bold text-[#f2dfa8] text-xs bg-[#1b120c] px-2 py-0.5 rounded border border-[#4a3220]">
-                    {ROTULOS_SLOT_EQUIPADO[slotEquipado] ?? 'Equipamento'}
+                    {slotEquipado.startsWith('itens_equipados:') ? 'Itens Equipados' : ROTULOS_SLOT_EQUIPADO[slotEquipado] ?? 'Equipamento'}
                   </span>
                 </div>
               ) : (
@@ -1086,21 +1095,23 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
         {origem === 'inventario' ? (
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pt-3 border-t border-[#3d2a1c]">
             {/* Botão Descartar (Esquerda / Rubi) */}
-            <GothicButton
-              id="btn-descartar-item-inventario"
-              variant="danger"
-              size="sm"
-              height={36}
-              width="auto"
-              className="w-full sm:w-auto"
-              onClick={() => setConfirmandoDescarte(true)}
-              disabled={loading || confirmandoDescarte}
-              icon={<Trash2 size={13} />}
-            >
-              Descartar
-            </GothicButton>
+            {!slotEquipado?.startsWith('itens_equipados:') && (
+              <GothicButton
+                id="btn-descartar-item-inventario"
+                variant="danger"
+                size="sm"
+                height={36}
+                width="auto"
+                className="w-full sm:w-auto"
+                onClick={() => setConfirmandoDescarte(true)}
+                disabled={loading || confirmandoDescarte}
+                icon={<Trash2 size={13} />}
+              >
+                Descartar
+              </GothicButton>
+            )}
 
-            {/* Ações Direitas: Voltar e Equipar/Consumir */}
+            {/* Ações Direitas: Voltar, Desequipar, Consumir e Equipar */}
             <div className="flex items-center justify-end gap-2.5">
               <GothicButton
                 variant="secondary"
@@ -1117,49 +1128,64 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 Voltar
               </GothicButton>
 
-              {slotEquipado && onDesequipar ? (
-                <GothicButton
-                  id="btn-desequipar-item-inventario"
-                  variant="primary"
-                  size="sm"
-                  height={36}
-                  width={150}
-                  className="flex-1 sm:flex-initial"
-                  onClick={handleExecutarDesequipar}
-                  disabled={loading}
-                  icon={<Package size={13} />}
-                >
-                  {loading ? 'Desequipando...' : 'Desequipar'}
-                </GothicButton>
-              ) : slotsEquip.tipo === 'consumivel' ? (
-                <GothicButton
-                  id="btn-consumir-item-inventario"
-                  variant="primary"
-                  size="sm"
-                  height={36}
-                  width="auto"
-                  className="flex-1 sm:flex-initial"
-                  onClick={handleExecutarConsumir}
-                  disabled={loading}
-                  icon={<Sparkles size={13} />}
-                >
-                  {loading ? 'Consumindo...' : 'Consumir / Usar'}
-                </GothicButton>
-              ) : slotsEquip.slotsDisponiveis.length > 0 ? (
-                <GothicButton
-                  id="btn-equipar-item-inventario"
-                  variant="primary"
-                  size="sm"
-                  height={36}
-                  width={150}
-                  className="flex-1 sm:flex-initial"
-                  onClick={handleExecutarEquipar}
-                  disabled={loading}
-                  icon={<Shield size={13} />}
-                >
-                  {loading ? 'Equipando...' : 'Equipar'}
-                </GothicButton>
-              ) : null}
+              {(() => {
+                const mostrarDesequipar = Boolean(slotEquipado && onDesequipar);
+                const mostrarConsumir = slotsEquip.tipo === 'consumivel' && Boolean(onConsumir);
+                const mostrarEquipar = !slotEquipado && Boolean(onEquipar) && slotsEquip.slotsDisponiveis.length > 0;
+                const totalAcoes = Number(mostrarDesequipar) + Number(mostrarConsumir) + Number(mostrarEquipar);
+                const variante = (acao: 'desequipar' | 'consumir' | 'equipar') =>
+                  mostrarConsumir ? (acao === 'consumir' ? 'primary' : 'secondary') : totalAcoes === 1 ? 'primary' : 'secondary';
+
+                return (
+                  <>
+                    {mostrarDesequipar && (
+                      <GothicButton
+                        id="btn-desequipar-item-inventario"
+                        variant={variante('desequipar')}
+                        size="sm"
+                        height={36}
+                        width={150}
+                        className="flex-1 sm:flex-initial"
+                        onClick={handleExecutarDesequipar}
+                        disabled={loading}
+                        icon={<Package size={13} />}
+                      >
+                        {loading ? 'Desequipando...' : 'Desequipar'}
+                      </GothicButton>
+                    )}
+                    {mostrarConsumir && (
+                      <GothicButton
+                        id="btn-consumir-item-inventario"
+                        variant={variante('consumir')}
+                        size="sm"
+                        height={36}
+                        width="auto"
+                        className="flex-1 sm:flex-initial"
+                        onClick={handleExecutarConsumir}
+                        disabled={loading}
+                        icon={<Sparkles size={13} />}
+                      >
+                        {loading ? 'Consumindo...' : 'Consumir / Usar'}
+                      </GothicButton>
+                    )}
+                    {mostrarEquipar && (
+                      <GothicButton
+                        id="btn-equipar-item-inventario"
+                        variant={variante('equipar')}
+                        size="sm"
+                        height={36}
+                        width={150}
+                        className="flex-1 sm:flex-initial"
+                        onClick={handleExecutarEquipar}
+                        disabled={loading}
+                        icon={<Shield size={13} />}
+                      >
+                        {loading ? 'Equipando...' : 'Equipar'}
+                      </GothicButton>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </div>
         ) : (

@@ -594,6 +594,7 @@ export const fichaService = {
           flecha: { nome: '', dano: '', quantidade: 0, peso: 0, efeito: '' },
         },
         inventario: [],
+        itens_equipados: [],
         ext_per: {
           north_ext: 0,
           north_per: 0,
@@ -801,7 +802,7 @@ export const fichaService = {
       });
     }
 
-    // 2. Peso e Carga (Mercadorias no inventário NÃO contabilizam peso; apenas equipamentos ativos equipados na ficha)
+    // 2. Peso e Carga (o inventário não contabiliza; equipamentos ativos e itens gerais equipados contam)
     const parsePeso = (p: any) => {
       if (typeof p === 'number') return isNaN(p) ? 0 : p;
       if (typeof p === 'string') {
@@ -818,7 +819,11 @@ export const fichaService = {
       + parsePeso(armamentos.arma_suporte?.peso)
       + parsePeso(armamentos.arco_ld?.peso ?? armamentos.arco?.peso);
     const pesoArmadura = parsePeso(clone.suporte.armadura?.peso);
-    const pesoTotal = parseFloat((pesoArmas + pesoArmadura).toFixed(1));
+    const pesoItensEquipados = (clone.suporte.itens_equipados ?? []).reduce(
+      (soma, it) => soma + parsePeso(it?.peso) * Math.max(1, Number(it?.quantidade) || 1),
+      0
+    );
+    const pesoTotal = parseFloat((pesoArmas + pesoArmadura + pesoItensEquipados).toFixed(1));
     clone.recursos.carga_total_peso = pesoTotal;
 
     let penalidadeCarga = 0;
