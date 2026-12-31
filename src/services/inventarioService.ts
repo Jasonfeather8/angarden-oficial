@@ -51,6 +51,7 @@ export function converterInventarioParaMercadoItem(invItem: any): MercadoItem {
       rd_por_peca: correspondente.rd_por_peca || invItem.rd_por_peca,
       tensao: correspondente.tensao !== undefined ? correspondente.tensao : invItem.tensao,
       prec: correspondente.prec !== undefined ? correspondente.prec : invItem.prec,
+      velocidade: invItem.velocidade !== undefined ? invItem.velocidade : correspondente.velocidade,
     };
   }
 
@@ -203,6 +204,7 @@ export function converterInventarioParaMercadoItem(invItem: any): MercadoItem {
     subcategoria: invItem.subcategoria,
     imagem_url: imagemFinal,
     rd_por_peca: invItem.rd_por_peca,
+    velocidade: invItem.velocidade,
   };
 }
 
@@ -864,6 +866,147 @@ export function equiparItemNaFicha(
 
   const fichaCalculada = fichaService.calcularEngine(novaFicha);
   return { fichaAtualizada: fichaCalculada, mensagem };
+}
+
+/** Espaços da ficha que podem estar ocupados por um equipamento. */
+const SLOTS_EQUIPAVEIS = ['arma_primaria', 'segunda_arma', 'arma_suporte', 'arco_ld', 'armadura', 'montaria'] as const;
+
+/** Lê o objeto equipado em um espaço da ficha (armamento, armadura ou montaria). */
+function lerItemEquipado(ficha: FichaCompleta, slot: string): any {
+  if (slot === 'armadura') return ficha?.suporte?.armadura;
+  if (slot === 'montaria') return ficha?.suporte?.montaria;
+  return (ficha?.suporte?.armamento as any)?.[slot];
+}
+
+/** Nome útil de um item equipado: vazio quando o espaço está livre. */
+function nomeDoItemEquipado(item: any): string {
+  const nome = String(item?.nome || '').trim();
+  if (!nome || nome === '-' || nome.toLowerCase() === 'nenhuma') return '';
+  return nome;
+}
+
+/**
+ * Descobre em qual espaço da ficha o item está equipado neste momento (comparação por nome).
+ * Cobre os quatro espaços de armamento, a armadura e a montaria.
+ */
+export function detectarSlotEquipado(ficha: FichaCompleta, itemMercadoria: MercadoItem | any): string | null {
+  const nome = String(itemMercadoria?.nome || itemMercadoria?.item || '').trim().toLowerCase();
+  if (!nome || !ficha?.suporte) return null;
+  for (const slot of SLOTS_EQUIPAVEIS) {
+    if (nomeDoItemEquipado(lerItemEquipado(ficha, slot)).toLowerCase() === nome) return slot;
+  }
+  return null;
+}
+
+/**
+ * Desequipa o item de um espaço da ficha e devolve o equipamento para o inventário.
+ * O espaço fica livre (nome "Nenhuma") e a engine é recalculada.
+ */
+export function desequiparItemDaFicha(
+  ficha: FichaCompleta,
+  slot: string
+): { fichaAtualizada: FichaCompleta; mensagem: string } {
+  const novaFicha: FichaCompleta = JSON.parse(JSON.stringify(ficha));
+  if (!novaFicha.suporte) return { fichaAtualizada: novaFicha, mensagem: 'Ficha sem suporte' };
+  if (!novaFicha.suporte.inventario) novaFicha.suporte.inventario = [];
+
+  const equipado = lerItemEquipado(novaFicha, slot);
+  const nomeItem = nomeDoItemEquipado(equipado);
+  if (!nomeItem) return { fichaAtualizada: novaFicha, mensagem: 'Nenhum equipamento neste espaço.' };
+
+  const categoriaFallback =
+    slot === 'armadura' ? 'mercado_armaduras'
+      : slot === 'montaria' ? 'mercado_montarias'
+      : slot === 'arco_ld' ? 'mercado_ld'
+      : 'mercado_armas';
+
+  // Armadura e montaria guardam a RD por peça em campos próprios: o registro do inventário
+  // recebe a RD reconstruída para o item voltar intacto quando for equipado de novo.
+  const rdPorPeca: any = slot === 'armadura'
+    ? { elmo: Number(equipado.elmo) || 0, gorjal: Number(equipado.gorjal) || 0, couraca: Number(equipado.couraca) || 0, bracal: Number(equipado.bracal) || 0, manoplas: Number(equipado.manoplas) || 0, coxote: Number(equipado.coxote) || 0, calca: Number(equipado.calca) || 0, grevas: Number(equipado.grevas) || 0 }
+    : slot === 'montaria'
+      ? { cabeca: Number(equipado.cabeca) || 0, tronco: Number(equipado.tronco) || 0, superiores: Number(equipado.superiores) || 0, inferiores: Number(equipado.inferiores) || 0 }
+      : equipado.rd_por_peca;
+
+  novaFicha.suporte.inventario.push({
+    id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    item: nomeItem,
+    nome: nomeItem,
+    peso: typeof equipado.peso === 'number' ? equipado.peso : parseFloat(String(equipado.peso || 0)) || 0,
+    quantidade: 1,
+    descricao: equipado.citacao || equipado.descricao || equipado.efeito || 'Item desequipado da ficha',
+    descricao_completa: equipado.descricao_completa || equipado.descricao || equipado.citacao || equipado.efeito,
+    citacao: equipado.citacao || equipado.informacoes,
+    informacoes: equipado.informacoes || equipado.citacao,
+    categoria: equipado.categoria || categoriaFallback,
+    // A montaria guarda a raça em `raca`; o reequipamento lê `subcategoria`/`tipo`.
+    subcategoria: equipado.subcategoria || (slot === 'montaria' ? equipado.raca : undefined),
+    tipo: equipado.tipo || (slot === 'montaria' ? equipado.raca : undefined),
+    material: equipado.material || equipado.raca,
+    velocidade: equipado.velocidade,
+    preco: equipado.preco !== undefined ? equipado.preco : 0,
+    dano: equipado.dano_arma !== undefined ? equipado.dano_arma : equipado.dano,
+    dano_arma: equipado.dano_arma !== undefined ? equipado.dano_arma : equipado.dano,
+    resist: equipado.resist,
+    tensao: equipado.tensao,
+    prec: equipado.prec,
+    rd_base: slot === 'armadura' ? rdPorPeca.couraca : slot === 'montaria' ? rdPorPeca.tronco : equipado.rd_base,
+    rd_por_peca: rdPorPeca,
+    efeito: equipado.efeito,
+    efeito_resumo: equipado.efeito_resumo || equipado.efeito,
+    efeito_completo: equipado.efeito_completo || equipado.efeito,
+    requisitos: equipado.requisitos,
+    is_raro: Boolean(equipado.is_epico || equipado.is_raro),
+    is_epico: Boolean(equipado.is_epico),
+    imagem_url: equipado.imagem_url,
+    icone_tipo: equipado.icone_tipo,
+  });
+
+  if (slot === 'armadura') {
+    const armadura = novaFicha.suporte.armadura as any;
+    armadura.nome = 'Nenhuma';
+    armadura.peso = 0;
+    armadura.tipo = 'Nenhuma';
+    armadura.material = '';
+    armadura.efeito = '';
+    armadura.requisitos = '';
+    armadura.descricao = '';
+    armadura.elmo = 0;
+    armadura.gorjal = 0;
+    armadura.couraca = 0;
+    armadura.bracal = 0;
+    armadura.manoplas = 0;
+    armadura.coxote = 0;
+    armadura.calca = 0;
+    armadura.grevas = 0;
+  } else if (slot === 'montaria') {
+    novaFicha.suporte.montaria = {
+      nome: 'Nenhuma',
+      raca: '',
+      tipo: '',
+      peso: 0,
+      velocidade: '',
+      habilidades: '',
+      requisitos: '',
+      descricao: '',
+      cabeca: 0,
+      tronco: 0,
+      superiores: 0,
+      inferiores: 0,
+    } as any;
+  } else {
+    (novaFicha.suporte.armamento as any)[slot] = {
+      nome: 'Nenhuma',
+      dano: '0',
+      dano_arma: '0',
+      dano_total: '0',
+      resist: 0,
+      peso: 0,
+      obs: '',
+    };
+  }
+
+  return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: `${nomeItem} voltou para a mochila!` };
 }
 
 /**

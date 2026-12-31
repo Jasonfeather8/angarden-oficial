@@ -10,9 +10,10 @@ import { ItemIconVisual } from './ItemIconVisual';
 import { EmptyState } from './ui/EmptyState';
 import { Portal } from './ui/Portal';
 import {
-  converterInventarioParaMercadoItem, 
-  equiparItemNaFicha, 
-  descartarItemDoInventario 
+  converterInventarioParaMercadoItem,
+  equiparItemNaFicha,
+  desequiparItemDaFicha,
+  descartarItemDoInventario
 } from '../services/inventarioService';
 
 // Marca d'água rúnica para fundos de itens ornamentados
@@ -297,6 +298,15 @@ export const RPGInventoryModal: React.FC<RPGInventoryModalProps> = ({
       onUpdateFicha((prev) => equiparItemNaFicha(prev, mercItem, slotFinal).fichaAtualizada);
     } else {
       const { fichaAtualizada } = equiparItemNaFicha(ficha, mercItem, slotFinal);
+      onUpdateInventario(fichaAtualizada.suporte.inventario);
+    }
+  };
+
+  const handleDesequipar = async (slot: string) => {
+    if (onUpdateFicha) {
+      onUpdateFicha((prev) => desequiparItemDaFicha(prev, slot).fichaAtualizada);
+    } else {
+      const { fichaAtualizada } = desequiparItemDaFicha(ficha, slot);
       onUpdateInventario(fichaAtualizada.suporte.inventario);
     }
   };
@@ -779,6 +789,7 @@ export const RPGInventoryModal: React.FC<RPGInventoryModalProps> = ({
           origem="inventario"
           ficha={ficha}
           onEquipar={handleEquipar}
+          onDesequipar={handleDesequipar}
           onDescartar={handleDescartar}
           onConsumir={handleConsumir}
         />

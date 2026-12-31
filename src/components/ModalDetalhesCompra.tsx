@@ -4,7 +4,7 @@ import { Modal } from './Modal';
 import { GothicButton } from './GothicButton';
 import { ItemIconVisual } from './ItemIconVisual';
 import { GradeRdPecasArmadura, calcularRdPorPeca } from './GradeRdPecasArmadura';
-import { determinarSlotsEquipamento } from '../services/inventarioService';
+import { detectarSlotEquipado, determinarSlotsEquipamento } from '../services/inventarioService';
 import { loteDeCompra, custoDaCompra, LOTE_PROJETEIS, MAX_UNIDADES_PROJETEIS } from '../services/mercadoService';
 import { Coins, Weight, Shield, Swords, Sparkles, AlertCircle, CheckCircle2, Lock, Edit3, Trash2, Crosshair, Package } from 'lucide-react';
 import { camposDaCategoriaComum } from './mercado/camposMercadoComum';
@@ -28,6 +28,7 @@ export interface ModalDetalhesCompraProps {
   origem?: 'mercado' | 'inventario';
   ficha?: FichaCompleta | null;
   onEquipar?: (item: MercadoItem, slot?: string) => Promise<void> | void;
+  onDesequipar?: (slot: string) => Promise<void> | void;
   onDescartar?: (item: MercadoItem) => Promise<void> | void;
   onConsumir?: (item: MercadoItem) => Promise<void> | void;
 }
@@ -44,6 +45,16 @@ const valorDetalhe = (value: string | number | undefined | null): string => {
  * em blocos próprios, em vez de caixas curtas na grade de atributos.
  */
 const CAMPOS_ARCADOS_TEXTO = ['Efeitos', 'Consequência', 'Dependência'];
+
+/** Rótulos dos espaços da ficha quando o item aberto está equipado. */
+const ROTULOS_SLOT_EQUIPADO: Record<string, string> = {
+  armadura: 'Armadura',
+  montaria: 'Montaria',
+  arma_primaria: 'Arma Primária',
+  segunda_arma: 'Segunda Arma',
+  arma_suporte: 'Escudo',
+  arco_ld: 'Arco (LD)',
+};
 
 /**
  * Os textos dos itens mágicos separam blocos de regras com "|": cada bloco vira
@@ -80,6 +91,7 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
   origem = 'mercado',
   ficha = null,
   onEquipar,
+  onDesequipar,
   onDescartar,
   onConsumir,
 }) => {
@@ -94,6 +106,7 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
   const slotsEquip = ficha && item
     ? determinarSlotsEquipamento(ficha, item)
     : { tipo: 'outro' as const, slotsDisponiveis: [] };
+  const slotEquipado = origem === 'inventario' && ficha && item ? detectarSlotEquipado(ficha, item) : null;
 
   useEffect(() => {
     setConfirmandoDescarte(false);
@@ -280,6 +293,25 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
       }, 700);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Falha ao equipar mercadoria.');
+      setLoading(false);
+    }
+  };
+
+  const handleExecutarDesequipar = async () => {
+    if (!onDesequipar || !slotEquipado || loading) return;
+    setLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await onDesequipar(slotEquipado);
+      setSuccessMsg(`Desequipado: ${item.nome} voltou para a mochila!`);
+      setTimeout(() => {
+        setSuccessMsg(null);
+        setLoading(false);
+        onClose();
+      }, 700);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Falha ao desequipar o item.');
       setLoading(false);
     }
   };
@@ -815,13 +847,23 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
         {origem === 'inventario' ? (
           <div className="p-3.5 sm:p-4 rounded bg-[#100d0a] border border-[#3d2a1c] space-y-3.5">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <Package size={16} className="text-[#c5a059]" />
-                <span className="text-[#a88d61] font-cinzel uppercase tracking-wider font-semibold">Na Mochila:</span>
-                <span className="font-mono font-bold text-[#e6ddc5] text-sm bg-[#1b120c] px-2 py-0.5 rounded border border-[#4a3220]">
-                  {(item as any).quantidade !== undefined ? `${(item as any).quantidade} un.` : '1 un.'}
-                </span>
-              </div>
+              {slotEquipado ? (
+                <div className="flex items-center gap-2">
+                  <Shield size={16} className="text-[#c5a059]" />
+                  <span className="text-[#a88d61] font-cinzel uppercase tracking-wider font-semibold">Equipado em:</span>
+                  <span className="font-cinzel font-bold text-[#f2dfa8] text-xs bg-[#1b120c] px-2 py-0.5 rounded border border-[#4a3220]">
+                    {ROTULOS_SLOT_EQUIPADO[slotEquipado] ?? 'Equipamento'}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Package size={16} className="text-[#c5a059]" />
+                  <span className="text-[#a88d61] font-cinzel uppercase tracking-wider font-semibold">Na Mochila:</span>
+                  <span className="font-mono font-bold text-[#e6ddc5] text-sm bg-[#1b120c] px-2 py-0.5 rounded border border-[#4a3220]">
+                    {(item as any).quantidade !== undefined ? `${(item as any).quantidade} un.` : '1 un.'}
+                  </span>
+                </div>
+              )}
 
               <div className="flex items-center gap-4 text-xs font-serif text-[#a88d61]">
                 <span className="flex items-center gap-1.5">
@@ -983,7 +1025,21 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 Voltar
               </GothicButton>
 
-              {slotsEquip.tipo === 'consumivel' ? (
+              {slotEquipado && onDesequipar ? (
+                <GothicButton
+                  id="btn-desequipar-item-inventario"
+                  variant="primary"
+                  size="sm"
+                  height={36}
+                  width={150}
+                  className="flex-1 sm:flex-initial"
+                  onClick={handleExecutarDesequipar}
+                  disabled={loading}
+                  icon={<Package size={13} />}
+                >
+                  {loading ? 'Desequipando...' : 'Desequipar'}
+                </GothicButton>
+              ) : slotsEquip.tipo === 'consumivel' ? (
                 <GothicButton
                   id="btn-consumir-item-inventario"
                   variant="primary"

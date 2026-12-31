@@ -39,6 +39,7 @@ import { MercadoItem, ArmaduraCatalogItem, ArmamentoCatalogItem, MontariaCatalog
 import {
   converterInventarioParaMercadoItem,
   equiparItemNaFicha,
+  desequiparItemDaFicha,
   descartarItemDoInventario,
   isItemArmaOuArmadura
 } from '../services/inventarioService';
@@ -918,6 +919,10 @@ export const FichaTecnicaPage: React.FC = () => {
   const handleEquiparFicha = async (mercItem: MercadoItem, slot?: string) => {
     const slotFinal = slot ?? equipTargetSlot ?? undefined;
     updateFicha((prev) => equiparItemNaFicha(prev, mercItem, slotFinal).fichaAtualizada);
+  };
+
+  const handleDesequiparFicha = async (slot: string) => {
+    updateFicha((prev) => desequiparItemDaFicha(prev, slot).fichaAtualizada);
   };
 
   const handleDescartarFicha = async (mercItem: MercadoItem) => {
@@ -3757,6 +3762,7 @@ export const FichaTecnicaPage: React.FC = () => {
         origem="inventario"
         ficha={ficha}
         onEquipar={handleEquiparFicha}
+        onDesequipar={handleDesequiparFicha}
         onDescartar={handleDescartarFicha}
         onConsumir={handleConsumirFicha}
       />
