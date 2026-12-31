@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   X, ChevronUp, ChevronDown, Coins, Trash2,
   BookOpen, Shield, ShieldAlert, Sparkles, Book,
-  Search, Sword, ShieldCheck, Crosshair, Shirt, Package, Eye
+  Search, Sword, ShieldCheck, Crosshair, Shirt, Package, Eye, Target
 } from 'lucide-react';
 import { FichaCompleta, MercadoItem } from '../types';
 import { ModalDetalhesCompra } from './ModalDetalhesCompra';
@@ -401,6 +401,7 @@ export const RPGInventoryModal: React.FC<RPGInventoryModalProps> = ({
     { id: 'mercado_armaduras', icon: Shield, label: 'Armaduras & Proteções' },
     { id: 'escudos', icon: ShieldCheck, label: 'Escudos' },
     { id: 'mercado_ld', icon: Crosshair, label: 'Longa Distância' },
+    { id: 'mercado_progeteis', icon: Target, label: 'Flechas & Projéteis' },
     { id: 'consumiveis', icon: ShieldAlert, label: 'Consumíveis & Poções' },
     { id: 'mercado_acessorios', icon: Sparkles, label: 'Acessórios & Joias' },
     { id: 'mercado_geral', icon: Package, label: 'Mercadorias & Gerais' },

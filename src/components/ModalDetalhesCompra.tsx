@@ -54,6 +54,7 @@ const ROTULOS_SLOT_EQUIPADO: Record<string, string> = {
   segunda_arma: 'Segunda Arma',
   arma_suporte: 'Escudo',
   arco_ld: 'Arco (LD)',
+  flecha: 'Flecha',
 };
 
 /**

@@ -25,7 +25,8 @@ import {
   Lock,
   ScrollText,
   Users,
-  UserPlus
+  UserPlus,
+  Target
 } from 'lucide-react';
 import { useFichaStore } from '../store/useFichaStore';
 import { useAuthorization } from '../hooks/useAuthorization';
@@ -64,13 +65,13 @@ export const FichaTecnicaPage: React.FC = () => {
   const [isArmorDetailsOpen, setIsArmorDetailsOpen] = useState(false);
   const [isMountDetailsOpen, setIsMountDetailsOpen] = useState(false);
   const [isWeaponDetailsOpen, setIsWeaponDetailsOpen] = useState(false);
-  const [selectedWeaponSlot, setSelectedWeaponSlot] = useState<'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld'>('arma_primaria');
+  const [selectedWeaponSlot, setSelectedWeaponSlot] = useState<'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld' | 'flecha'>('arma_primaria');
   const [selectedWeaponSlotLabel, setSelectedWeaponSlotLabel] = useState<string>('ARMA PRIMÁRIA');
   const [isItemDetailsOpen, setIsItemDetailsOpen] = useState(false);
   const [selectedInventoryItem, setSelectedInventoryItem] = useState<any>(null);
   const [itemParaDetalhesFicha, setItemParaDetalhesFicha] = useState<MercadoItem | null>(null);
   const [inventoryModalCategory, setInventoryModalCategory] = useState<string>('all');
-  const [equipTargetSlot, setEquipTargetSlot] = useState<'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld' | 'armadura' | null>(null);
+  const [equipTargetSlot, setEquipTargetSlot] = useState<'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld' | 'flecha' | 'armadura' | null>(null);
   const characterId = useFichaStore((state) => state.characterId);
   const ficha = useFichaStore((state) => state.ficha);
   const isLoading = useFichaStore((state) => state.isLoading);
@@ -547,7 +548,7 @@ export const FichaTecnicaPage: React.FC = () => {
   };
 
   const handleArmamentoFieldChange = (
-    weapon: 'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld',
+    weapon: 'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld' | 'flecha',
     field: string,
     val: any
   ) => {
@@ -560,30 +561,13 @@ export const FichaTecnicaPage: React.FC = () => {
       };
 
       // Automação: Se alterar o dano da arma corpo a corpo, calcula automaticamente o dano_total com o Dano Natural
-      if (weapon !== 'arco_ld' && (field === 'dano_arma' || field === 'dano')) {
+      if (weapon !== 'arco_ld' && weapon !== 'flecha' && (field === 'dano_arma' || field === 'dano')) {
         const danoArmaNum = parseInt(String(val).replace(/[^0-9-]/g, ''), 10);
         const danoNatural = Number(prev.suporte.dano_natural) || 0;
         if (!isNaN(danoArmaNum) && String(val).trim() !== '') {
           updatedWeapon.dano_total = String(danoArmaNum + danoNatural);
         } else if (String(val).trim() === '') {
           updatedWeapon.dano_total = '';
-        }
-      }
-
-      // Automação ARCO (LD): Tensão + Flecha (Dano da Flecha) = Total
-      if (weapon === 'arco_ld') {
-        const flechaVal = field === 'dano_flecha' || field === 'dano' ? val : (currentWeapon.dano_flecha ?? currentWeapon.dano ?? '');
-        const tensaoVal = field === 'tensao' ? val : (currentWeapon.tensao ?? 0);
-
-        if (field === 'dano_flecha' || field === 'dano' || field === 'tensao') {
-          const flechaNum = parseInt(String(flechaVal).replace(/[^0-9-]/g, ''), 10);
-          const tensaoNum = Number(tensaoVal) || 0;
-
-          if (!isNaN(flechaNum) && String(flechaVal).trim() !== '') {
-            updatedWeapon.dano_total = String(tensaoNum + flechaNum);
-          } else if (String(flechaVal).trim() === '') {
-            updatedWeapon.dano_total = '';
-          }
         }
       }
 
@@ -600,7 +584,7 @@ export const FichaTecnicaPage: React.FC = () => {
     });
   };
 
-  const handleOpenWeaponDetails = (slot: 'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld', label: string) => {
+  const handleOpenWeaponDetails = (slot: 'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld' | 'flecha', label: string) => {
     setSelectedWeaponSlot(slot);
     setSelectedWeaponSlotLabel(label);
     setEquipTargetSlot(slot);
@@ -608,12 +592,14 @@ export const FichaTecnicaPage: React.FC = () => {
     const currentArmamento = ficha.suporte.armamento || ({} as any);
     const weapon = currentArmamento[slot] || {};
     const isRanged = slot === 'arco_ld';
+    const isProjectile = slot === 'flecha';
 
     const mercItem = converterInventarioParaMercadoItem({
       id: `arma-${slot}`,
       item: weapon.nome || label,
       nome: weapon.nome || label,
-      dano: isRanged ? weapon.dano_flecha || weapon.dano : weapon.dano_arma || weapon.dano,
+      dano: isProjectile ? weapon.dano : isRanged ? weapon.dano_flecha || weapon.dano : weapon.dano_arma || weapon.dano,
+      ponta: weapon.ponta,
       dano_total: weapon.dano_total,
       resist: weapon.resist,
       peso: weapon.peso || 1,
@@ -628,23 +614,26 @@ export const FichaTecnicaPage: React.FC = () => {
       descricao: weapon.citacao || weapon.descricao || weapon.efeito || `Equipamento de combate alocado no espaço de ${label}.`,
       citacao: weapon.citacao,
       informacoes: weapon.informacoes || weapon.citacao,
-      categoria: weapon.categoria || (isRanged ? 'mercado_ld' : (slot === 'arma_suporte' || slot === 'segunda_arma' && String(weapon.categoria || '').includes('Escudo')) ? 'epico_escudos' : 'mercado_armas'),
-      tipo: weapon.tipo || (slot === 'arma_suporte' ? 'Escudo' : isRanged ? 'Longa Distância' : 'Corpo a Corpo'),
+      categoria: weapon.categoria || (isProjectile ? 'mercado_progeteis' : isRanged ? 'mercado_ld' : (slot === 'arma_suporte' || slot === 'segunda_arma' && String(weapon.categoria || '').includes('Escudo')) ? 'epico_escudos' : 'mercado_armas'),
+      tipo: weapon.tipo || (isProjectile ? weapon.subcategoria || 'Flechas' : slot === 'arma_suporte' ? 'Escudo' : isRanged ? 'Longa Distância' : 'Corpo a Corpo'),
       subcategoria: weapon.subcategoria,
       is_epico: Boolean(weapon.is_epico),
       imagem_url: weapon.imagem_url,
+      icone_tipo: weapon.icone_tipo || (isProjectile ? 'arrows' : undefined),
     });
 
     setItemParaDetalhesFicha(mercItem);
   };
 
-  const handleOpenWeaponCatalog = (slot: 'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld', _label: string) => {
+  const handleOpenWeaponCatalog = (slot: 'arma_primaria' | 'segunda_arma' | 'arma_suporte' | 'arco_ld' | 'flecha', _label: string) => {
     setSelectedWeaponSlot(slot);
     setEquipTargetSlot(slot);
     if (slot === 'arma_suporte') {
       setInventoryModalCategory('escudos');
     } else if (slot === 'arco_ld') {
       setInventoryModalCategory('mercado_ld');
+    } else if (slot === 'flecha') {
+      setInventoryModalCategory('mercado_progeteis');
     } else {
       setInventoryModalCategory('mercado_armas');
     }
@@ -2253,6 +2242,7 @@ export const FichaTecnicaPage: React.FC = () => {
                 const segundaArma = armamento.segunda_arma || { nome: '', dano: '', dano_arma: '', dano_total: '', resist: 0, peso: 0, efeito: '' };
                 const armaSuporte = armamento.arma_suporte || { nome: '', dano: '', dano_arma: '', dano_total: '', resist: 0, peso: 0, efeito: '' };
                 const arcoLd = armamento.arco_ld || { nome: '', dano: '', dano_flecha: '', dano_total: '', prec: 0, tensao: 0, peso: 0, efeito: '' };
+                const flecha = armamento.flecha || { nome: '', dano: '', peso: 0, efeito: '' };
 
                 const meleeList = [
                   { key: 'arma_primaria' as const, label: 'ARMA PRIMÁRIA', data: armaPrimaria },
@@ -2504,7 +2494,7 @@ export const FichaTecnicaPage: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Dano (Flecha + Total) */}
+                        {/* Tensão + Dano Total */}
                         <div className="col-span-3 flex flex-col items-center">
                           <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5 text-center`}>
                             DANO
@@ -2513,18 +2503,15 @@ export const FichaTecnicaPage: React.FC = () => {
                             <div className="flex flex-col items-center">
                               <div className={`w-full h-8 rounded-xl ${theme.boxBg} flex items-center justify-center shadow-xs`}>
                                 <input
-                                  type="text"
-                                  value={arcoLd.dano_flecha ?? arcoLd.dano ?? ''}
-                                  onChange={(e) => {
-                                    handleArmamentoFieldChange('arco_ld', 'dano_flecha', e.target.value);
-                                    handleArmamentoFieldChange('arco_ld', 'dano', e.target.value);
-                                  }}
-                                  placeholder="Flecha"
+                                  type="number"
+                                  value={arcoLd.tensao ?? 0}
+                                  onChange={(e) => handleArmamentoFieldChange('arco_ld', 'tensao', parseInt(e.target.value) || 0)}
+                                  placeholder="Tensão"
                                   className={`w-full text-center bg-transparent text-xs ${theme.textTitle} font-bold outline-none font-sans`}
                                 />
                               </div>
                               <span className={`text-[8px] sm:text-[7.5px] font-bold ${theme.textMuted} uppercase font-sans mt-0.5`}>
-                                FLECHA
+                                TENSÃO
                               </span>
                             </div>
 
@@ -2545,8 +2532,8 @@ export const FichaTecnicaPage: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Prec. e Tensão (Empilhados Verticalmente) */}
-                        <div className="col-span-2 sm:col-span-1 flex flex-row items-center gap-1 sm:flex-col">
+                        {/* Precisão */}
+                        <div className="col-span-2 sm:col-span-1 flex flex-col items-center">
                           {/* Prec */}
                           <div className="w-full flex flex-col items-center">
                             <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5 text-center truncate w-full`}>
@@ -2557,21 +2544,6 @@ export const FichaTecnicaPage: React.FC = () => {
                                 type="number"
                                 value={arcoLd.prec ?? 0}
                                 onChange={(e) => handleArmamentoFieldChange('arco_ld', 'prec', parseInt(e.target.value) || 0)}
-                                className={`w-full text-center bg-transparent text-xs ${theme.textTitle} font-bold outline-none font-sans`}
-                              />
-                            </div>
-                          </div>
-
-                          {/* Tensão */}
-                          <div className="w-full flex flex-col items-center">
-                            <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5 text-center truncate w-full`}>
-                              TENSÃO
-                            </span>
-                            <div className={`w-full h-8 rounded-xl ${theme.boxBg} flex items-center justify-center shadow-xs`}>
-                              <input
-                                type="number"
-                                value={arcoLd.tensao ?? 0}
-                                onChange={(e) => handleArmamentoFieldChange('arco_ld', 'tensao', parseInt(e.target.value) || 0)}
                                 className={`w-full text-center bg-transparent text-xs ${theme.textTitle} font-bold outline-none font-sans`}
                               />
                             </div>
@@ -2628,6 +2600,68 @@ export const FichaTecnicaPage: React.FC = () => {
                                   <Crosshair size={10} strokeWidth={2} className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
                                 </button>
                               </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Linha 5: FLECHA */}
+                    <div className="space-y-0.5">
+                      <div className="grid grid-cols-4 sm:grid-cols-12 gap-1.5 items-end">
+                        <div className="col-span-4 sm:col-span-3 flex flex-col">
+                          <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5 truncate`}>
+                            FLECHA
+                          </span>
+                          <div className={`h-8 rounded-xl ${theme.boxBg} flex items-center px-2 shadow-xs mb-0 sm:mb-[14px]`}>
+                            <input
+                              type="text"
+                              value={flecha.nome || ''}
+                              onChange={(e) => handleArmamentoFieldChange('flecha', 'nome', e.target.value)}
+                              placeholder="Nome da Flecha"
+                              className={`w-full bg-transparent text-xs ${theme.textTitle} font-medium outline-none font-sans`}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="col-span-2 sm:col-span-2 flex flex-col items-center">
+                          <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5 text-center`}>
+                            DANO
+                          </span>
+                          <div className={`w-full h-8 rounded-xl ${theme.boxBg} flex items-center justify-center shadow-xs mb-0 sm:mb-[14px]`}>
+                            <input
+                              type="text"
+                              value={flecha.dano || ''}
+                              onChange={(e) => handleArmamentoFieldChange('flecha', 'dano', e.target.value)}
+                              className={`w-full text-center bg-transparent text-xs ${theme.textTitle} font-bold outline-none font-sans`}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="col-span-4 sm:col-span-4 flex flex-col">
+                          <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5`}>
+                            AÇÕES
+                          </span>
+                          <div className={`h-8 rounded-xl ${theme.boxBg} flex items-center justify-end px-1 gap-1 shadow-xs mb-0 sm:mb-[14px]`}>
+                            <div className="flex items-center gap-0.5 bg-[#14100c]/60 p-0.5 rounded-sm border border-[#5a4225]/40">
+                              <button
+                                type="button"
+                                id="btn-ver-flecha"
+                                onClick={() => handleOpenWeaponDetails('flecha', 'FLECHA')}
+                                title="Visualizar Detalhes Completos da Flecha"
+                                className="w-6 h-6 sm:w-[18px] sm:h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
+                              >
+                                <Eye size={10} strokeWidth={2} className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                id="btn-cat-flecha"
+                                onClick={() => handleOpenWeaponCatalog('flecha', 'FLECHA')}
+                                title="Abrir Catálogo de Flechas do Mercado"
+                                className="w-6 h-6 sm:w-[18px] sm:h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
+                              >
+                                <Target size={10} strokeWidth={2} className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
+                              </button>
                             </div>
                           </div>
                         </div>
