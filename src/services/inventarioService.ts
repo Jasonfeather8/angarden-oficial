@@ -59,11 +59,15 @@ export function converterInventarioParaMercadoItem(invItem: any): MercadoItem {
   let categoriaFinal: CategoriaMercado = 'mercado_geral';
   let iconeTipo = invItem.icone_tipo || 'backpack';
 
+  // As montarias do Mercado trazem o campo `dano` (ex.: "Coice 10"): sem esta detecção
+  // o item cairia na classificação de arma e seria equipado na Arma Primária.
+  const isMontaria = cat.includes('montaria');
+
   const isEscudo = cat.includes('escudo') ||
     nomeLower.includes('escudo') ||
     ['broquel', 'rodado', 'targe', 'heather', 'torre', 'pipa', 'pavise'].some(s => nomeLower.includes(s));
 
-  const isArmadura = !isEscudo && (
+  const isArmadura = !isMontaria && !isEscudo && (
     cat.includes('armadura') ||
     nomeLower.includes('armadura') ||
     nomeLower.includes('couraça') ||
@@ -82,13 +86,13 @@ export function converterInventarioParaMercadoItem(invItem: any): MercadoItem {
     nomeLower.includes('flecha') ||
     nomeLower.includes('virote');
 
-  const isArma = cat.includes('arma') ||
+  const isArma = !isMontaria && (cat.includes('arma') ||
     nomeLower.includes('espada') ||
     nomeLower.includes('adaga') ||
     nomeLower.includes('machado') ||
     nomeLower.includes('lança') ||
     nomeLower.includes('maça') ||
-    invItem.dano !== undefined;
+    invItem.dano !== undefined);
 
   const isConsumivel = cat.includes('consum') ||
     nomeLower.includes('poção') ||
@@ -99,7 +103,10 @@ export function converterInventarioParaMercadoItem(invItem: any): MercadoItem {
     nomeLower.includes('cura') ||
     nomeLower.includes('vigor');
 
-  if (isArmadura) {
+  if (isMontaria) {
+    categoriaFinal = 'mercado_montarias';
+    iconeTipo = invItem.icone_tipo || 'mount';
+  } else if (isArmadura) {
     categoriaFinal = 'mercado_armaduras';
     if (nomeLower.includes('placa')) iconeTipo = 'armor_plate';
     else if (nomeLower.includes('cota') || nomeLower.includes('malha')) iconeTipo = 'armor_mail';
@@ -290,13 +297,24 @@ export function determinarSlotsEquipamento(
   ficha: FichaCompleta,
   itemMercadoria: MercadoItem | any
 ): {
-  tipo: 'arma' | 'armadura' | 'escudo' | 'arco_ld' | 'consumivel' | 'outro';
+  tipo: 'arma' | 'armadura' | 'escudo' | 'arco_ld' | 'consumivel' | 'montaria' | 'outro';
   slotsDisponiveis: { slot: string; label: string; itemAtualNome?: string }[];
 } {
   const cat = String(itemMercadoria.categoria || '').toLowerCase();
   const tipoStr = String(itemMercadoria.tipo || itemMercadoria.subcategoria || '').toLowerCase();
   const icone = String(itemMercadoria.icone_tipo || '').toLowerCase();
   const nomeLower = String(itemMercadoria.nome || itemMercadoria.item || '').toLowerCase();
+  const isMontaria = cat === 'mercado_montarias' || cat.includes('montaria');
+
+  if (isMontaria) {
+    const atual = ficha.suporte?.montaria?.nome;
+    return {
+      tipo: 'montaria',
+      slotsDisponiveis: [
+        { slot: 'montaria', label: 'Montaria', itemAtualNome: atual && atual !== 'Nenhuma' ? atual : undefined }
+      ]
+    };
+  }
 
   const isEscudo =
     cat === 'mercado_escudos' ||
@@ -427,6 +445,7 @@ export function equiparItemNaFicha(
   const tipoStr = String(itemMercadoria.tipo || itemMercadoria.subcategoria || '').toLowerCase();
   const icone = String(itemMercadoria.icone_tipo || '').toLowerCase();
   const nomeLower = nomeItem.toLowerCase();
+  const isMontaria = cat === 'mercado_montarias' || cat.includes('montaria');
 
   // Helper para devolver item anterior ao inventário (swap inteligente)
   const devolverAoInventario = (antigo: any, categoriaFallback: string) => {
@@ -467,10 +486,15 @@ export function equiparItemNaFicha(
   };
 
   // 0. Se o item já está equipado no espaço de destino, não faz nada (evita duplicação no swap)
-  if (slotDesejado && nomeLower) {
+  if (slotDesejado === 'montaria' && !isMontaria) {
+    throw new Error('Apenas montarias podem ser equipadas no espaço de Montaria.');
+  }
+  if (slotDesejado && nomeLower && !(isMontaria && ['arma_primaria', 'segunda_arma', 'arma_suporte', 'arco_ld', 'armadura'].includes(slotDesejado))) {
     const slotAtual = slotDesejado === 'armadura'
       ? (novaFicha.suporte.armadura as any)
-      : (novaFicha.suporte.armamento as any)[slotDesejado];
+      : slotDesejado === 'montaria'
+        ? novaFicha.suporte.montaria
+        : (novaFicha.suporte.armamento as any)[slotDesejado];
     if (slotAtual?.nome && String(slotAtual.nome).trim().toLowerCase() === nomeLower) {
       return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: `${nomeItem} já está equipado neste espaço.` };
     }
@@ -493,7 +517,7 @@ export function equiparItemNaFicha(
 
   let mensagem = `Equipado: ${nomeItem}`;
 
-  const isEscudo =
+  const isEscudo = !isMontaria && (
     cat === 'mercado_escudos' ||
     cat === 'epico_escudos' ||
     (cat === 'mercado_acessorios' && (nomeLower.includes('escudo') || tipoStr.includes('escudo'))) ||
@@ -501,9 +525,10 @@ export function equiparItemNaFicha(
     icone === 'shield_tower' ||
     tipoStr.includes('escudo') ||
     nomeLower.includes('escudo') ||
-    ['broquel', 'rodado', 'targe', 'micênico', 'micenico', 'greco', 'heather', 'torre', 'gothic', 'pipa', 'pavise', 'golem', 'dragão', 'dragao'].some(s => tipoStr.includes(s) || nomeLower.includes(s));
+    ['broquel', 'rodado', 'targe', 'micênico', 'micenico', 'greco', 'heather', 'torre', 'gothic', 'pipa', 'pavise', 'golem', 'dragão', 'dragao'].some(s => tipoStr.includes(s) || nomeLower.includes(s))
+  );
 
-  const isLd = (cat === 'mercado_ld' ||
+  const isLd = !isMontaria && (cat === 'mercado_ld' ||
     cat === 'epico_ld' ||
     icone === 'bow' ||
     icone === 'crossbow' ||
@@ -513,7 +538,7 @@ export function equiparItemNaFicha(
     nomeLower.includes('arco') ||
     nomeLower.includes('besta')) && !isEscudo;
 
-  const isArma = (cat === 'mercado_armas' ||
+  const isArma = !isMontaria && (cat === 'mercado_armas' ||
     cat === 'epico_armas' ||
     itemMercadoria.dano !== undefined ||
     ['sword', 'dagger', 'axe', 'spear', 'mace'].includes(icone) ||
@@ -526,7 +551,7 @@ export function equiparItemNaFicha(
     nomeLower.includes('maça') ||
     nomeLower.includes('maca')) && !isEscudo;
 
-  const isArmadura = !isEscudo && !isLd && !isArma && (
+  const isArmadura = !isMontaria && !isEscudo && !isLd && !isArma && (
     cat === 'mercado_armaduras' ||
     cat === 'epico_armaduras' ||
     icone === 'armor' ||
@@ -562,7 +587,39 @@ export function equiparItemNaFicha(
 
   const isSlotArmamento = slotDesejado === 'arma_primaria' || slotDesejado === 'segunda_arma' || slotDesejado === 'arma_suporte';
 
-  if (isSlotArmamento) {
+  if (slotDesejado === 'montaria' || (!slotDesejado && isMontaria)) {
+    devolverAoInventario(novaFicha.suporte.montaria, 'mercado_montarias');
+
+    const rdBase = Number(itemMercadoria.rd_base) || 0;
+    const rdPorPeca = itemMercadoria.rd_por_peca;
+    const raca = itemMercadoria.subcategoria || itemMercadoria.tipo;
+    const descricao = itemMercadoria.descricao || itemMercadoria.informacoes;
+
+    novaFicha.suporte.montaria = {
+      nome: nomeItem,
+      ...(raca ? { raca } : {}),
+      peso: typeof itemMercadoria.peso === 'number' ? itemMercadoria.peso : parseFloat(String(itemMercadoria.peso || 0)) || 0,
+      ...(itemMercadoria.velocidade !== undefined && itemMercadoria.velocidade !== null && itemMercadoria.velocidade !== '' ? { velocidade: itemMercadoria.velocidade } : {}),
+      ...(itemMercadoria.requisitos ? { requisitos: itemMercadoria.requisitos } : {}),
+      ...(descricao ? { descricao } : {}),
+      ...(itemMercadoria.efeito ? { habilidades: itemMercadoria.efeito } : {}),
+      cabeca: rdPorPeca
+        ? Number(rdPorPeca.cabeca) || 0
+        : rdBase > 0 ? Math.floor(rdBase / 2) : 0,
+      tronco: rdPorPeca
+        ? Number(rdPorPeca.tronco) || 0
+        : rdBase > 0 ? rdBase : 0,
+      superiores: rdPorPeca
+        ? Number(rdPorPeca.superiores) || 0
+        : rdBase > 0 ? Math.floor(rdBase / 2) : 0,
+      inferiores: rdPorPeca
+        ? Number(rdPorPeca.inferiores) || 0
+        : rdBase > 0 ? Math.floor(rdBase / 2) : 0,
+      ...(itemMercadoria.imagem_url ? { imagem_url: itemMercadoria.imagem_url } : {}),
+    } as any;
+    mensagem = `${nomeItem} equipada na Montaria!`;
+
+  } else if (isSlotArmamento) {
     const slotFinal: 'arma_primaria' | 'segunda_arma' | 'arma_suporte' = slotDesejado as any;
     // Swap inteligente: devolve o item que estava nesse slot
     devolverAoInventario(novaFicha.suporte.armamento[slotFinal], isEscudo ? 'mercado_acessorios' : 'mercado_armas');
