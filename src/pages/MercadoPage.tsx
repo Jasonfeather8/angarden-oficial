@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ShoppingBag, Package, Crown, Wand2, ArrowLeftRight } from 'lucide-react';
 import { PageShell } from '../components/PageShell';
@@ -18,6 +18,7 @@ import { BarraDeBuscaDoCatalogo } from '../components/mercado/BarraDeBuscaDoCata
 import { CabecalhoDoMercado } from '../components/mercado/CabecalhoDoMercado';
 import { ListaDeItensDoMercado } from '../components/mercado/ListaDeItensDoMercado';
 import { ModalDetalhesCompraLazy, preloadModalDetalhesCompra } from '../components/mercado/modalDetalhesCompraLazy';
+import { ModalInfoDoItemLazy, preloadModalInfoDoItem } from '../components/mercado/modalInfoDoItemLazy';
 import { useCatalogoDoMercado } from '../components/mercado/useCatalogoDoMercado';
 import { useCompradorDoMercado } from '../components/mercado/useCompradorDoMercado';
 import { useModaisDoMercado } from '../components/mercado/useModaisDoMercado';
@@ -72,7 +73,14 @@ export const MercadoPage: React.FC = () => {
     useFichaStore.getState().adotarFichaGravada(comprador.personagemId, fichaAtualizada);
   };
 
-  useEffect(() => agendarEmOciosidade(preloadModalDetalhesCompra), []);
+  // As duas telas sobrepostas do catálogo entram sob demanda, na ociosidade ou
+  // quando o mouse passa por uma linha.
+  const preloadModaisDoCatalogo = useCallback(() => {
+    preloadModalDetalhesCompra();
+    preloadModalInfoDoItem();
+  }, []);
+
+  useEffect(() => agendarEmOciosidade(preloadModaisDoCatalogo), [preloadModaisDoCatalogo]);
 
   // O carrinho pertence a um único comprador: trocar o personagem o esvazia.
   useEffect(() => {
@@ -183,8 +191,9 @@ export const MercadoPage: React.FC = () => {
                 temPermissaoArcano={comprador.temPermissaoArcano}
                 idsNoCarrinho={idsNoCarrinho}
                 onAbrirDetalhes={modais.abrirDetalhes}
+                onAbrirInfo={modais.abrirInfo}
                 onAdicionarAoCarrinho={(item) => adicionarAoCarrinho(item, quantidadeInicialDeCompra(item))}
-                onPreloadDetalhes={preloadModalDetalhesCompra}
+                onPreloadDetalhes={preloadModaisDoCatalogo}
                 onRecarregar={catalogo.recarregarItens}
                 page={catalogo.page}
                 totalPaginas={catalogo.totalPaginas}
@@ -220,6 +229,19 @@ export const MercadoPage: React.FC = () => {
             canManageCatalog={canManageCatalog}
             onEditar={modais.abrirEdicao}
             onExcluir={modais.excluirMercadoria}
+          />
+        </Suspense>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TELA 3.1.1 - VITRINE DO ITEM (LEITURA E EXPORTAÇÃO DO CARD) */}
+      {/* ========================================================================= */}
+      {(modais.isModalInfoOpen || modais.itemDeInfo) && (
+        <Suspense fallback={null}>
+          <ModalInfoDoItemLazy
+            isOpen={modais.isModalInfoOpen}
+            onClose={modais.fecharInfo}
+            item={modais.itemDeInfo}
           />
         </Suspense>
       )}

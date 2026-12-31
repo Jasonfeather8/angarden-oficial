@@ -17,6 +17,10 @@ export function useModaisDoMercado({ onCatalogoAlterado }: UseModaisDoMercadoOpt
   const [selectedItem, setSelectedItem] = useState<MercadoItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
 
+  // Vitrine do item: leitura das informações e exportação do card
+  const [itemDeInfo, setItemDeInfo] = useState<MercadoItem | null>(null);
+  const [isModalInfoOpen, setIsModalInfoOpen] = useState<boolean>(false);
+
   // Modal 3.2: Criar/Editar Mercadoria (Acesso exclusivo Administrador)
   const [isModalCriarOpen, setIsModalCriarOpen] = useState<boolean>(false);
   const [itemParaEdicao, setItemParaEdicao] = useState<MercadoItem | null>(null);
@@ -33,6 +37,17 @@ export function useModaisDoMercado({ onCatalogoAlterado }: UseModaisDoMercadoOpt
   const fecharDetalhes = useCallback(() => {
     setIsModalOpen(false);
     setSelectedItem(null);
+  }, []);
+
+  // Abertura e fechamento da vitrine do item
+  const abrirInfo = useCallback((item: MercadoItem) => {
+    setItemDeInfo(item);
+    setIsModalInfoOpen(true);
+  }, []);
+
+  const fecharInfo = useCallback(() => {
+    setIsModalInfoOpen(false);
+    setItemDeInfo(null);
   }, []);
 
   // Abertura do Modal de Criação pelo Administrador
@@ -83,6 +98,10 @@ export function useModaisDoMercado({ onCatalogoAlterado }: UseModaisDoMercadoOpt
   return {
     selectedItem,
     isModalOpen,
+    itemDeInfo,
+    isModalInfoOpen,
+    abrirInfo,
+    fecharInfo,
     isModalCriarOpen,
     itemParaEdicao,
     isModalCompradorOpen,

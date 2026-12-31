@@ -18,6 +18,8 @@ interface ListaDeItensDoMercadoProps {
   /** Ids das mercadorias já marcadas no carrinho de compras. */
   idsNoCarrinho: Set<string>;
   onAbrirDetalhes: (item: MercadoItem) => void;
+  /** Abre a vitrine somente leitura do item (botão de informação). */
+  onAbrirInfo: (item: MercadoItem) => void;
   onAdicionarAoCarrinho: (item: MercadoItem) => void;
   onPreloadDetalhes: () => void;
   onRecarregar: () => void;
@@ -44,6 +46,7 @@ export const ListaDeItensDoMercado: React.FC<ListaDeItensDoMercadoProps> = ({
   temPermissaoArcano,
   idsNoCarrinho,
   onAbrirDetalhes,
+  onAbrirInfo,
   onAdicionarAoCarrinho,
   onPreloadDetalhes,
   onRecarregar,
@@ -96,6 +99,7 @@ export const ListaDeItensDoMercado: React.FC<ListaDeItensDoMercadoProps> = ({
               temPermissaoArcano={temPermissaoArcano}
               noCarrinho={idsNoCarrinho.has(item.id)}
               onAbrirDetalhes={onAbrirDetalhes}
+              onAbrirInfo={onAbrirInfo}
               onAdicionarAoCarrinho={onAdicionarAoCarrinho}
               onPreloadDetalhes={onPreloadDetalhes}
             />

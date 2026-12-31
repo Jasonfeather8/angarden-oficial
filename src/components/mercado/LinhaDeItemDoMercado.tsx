@@ -13,6 +13,8 @@ interface LinhaDeItemDoMercadoProps {
   /** O item já está marcado no carrinho de compras. */
   noCarrinho: boolean;
   onAbrirDetalhes: (item: MercadoItem) => void;
+  /** Abre a vitrine somente leitura do item (botão de informação). */
+  onAbrirInfo: (item: MercadoItem) => void;
   onAdicionarAoCarrinho: (item: MercadoItem) => void;
   onPreloadDetalhes: () => void;
 }
@@ -29,6 +31,7 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
   temPermissaoArcano,
   noCarrinho,
   onAbrirDetalhes,
+  onAbrirInfo,
   onAdicionarAoCarrinho,
   onPreloadDetalhes,
 }) => {
@@ -206,7 +209,7 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               if (!bloqueado) {
-                onAbrirDetalhes(item);
+                onAbrirInfo(item);
               }
             }}
             disabled={bloqueado}
