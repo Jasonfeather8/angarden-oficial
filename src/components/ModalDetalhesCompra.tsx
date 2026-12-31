@@ -13,7 +13,7 @@ import {
   DesfechoConsumo,
 } from '../services/inventarioService';
 import { loteDeCompra, custoDaCompra, LOTE_PROJETEIS, MAX_UNIDADES_PROJETEIS } from '../services/mercadoService';
-import { Coins, Weight, Shield, Swords, Sparkles, AlertCircle, CheckCircle2, Lock, Edit3, Trash2, Crosshair, Package } from 'lucide-react';
+import { Coins, Weight, Shield, Swords, Sparkles, AlertCircle, CheckCircle2, Lock, Edit3, Trash2, Crosshair, Package, ShoppingCart } from 'lucide-react';
 import { camposDaCategoriaComum } from './mercado/camposMercadoComum';
 import { TABS_POR_SECAO } from './mercado/catalogoMercado';
 
@@ -37,6 +37,10 @@ export interface ModalDetalhesCompraProps {
   temPermissaoArcano?: boolean;
   temPermissaoCompra?: boolean;
   onConfirmarCompra?: (item: MercadoItem, quantidade: number) => Promise<void>;
+  /** Marca o item no carrinho de compras do Mercado. */
+  onAdicionarAoCarrinho?: (item: MercadoItem, quantidade: number) => void;
+  /** O item já está marcado no carrinho: o botão passa a atualizar a quantidade. */
+  noCarrinho?: boolean;
   canManageCatalog?: boolean;
   onEditar?: (item: MercadoItem) => void;
   onExcluir?: (item: MercadoItem) => Promise<void> | void;
@@ -102,6 +106,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
   temPermissaoArcano = true,
   temPermissaoCompra = true,
   onConfirmarCompra,
+  onAdicionarAoCarrinho,
+  noCarrinho = false,
   canManageCatalog = false,
   onEditar,
   onExcluir,
@@ -301,6 +307,18 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
       setErrorMsg(err?.message || 'Falha ao processar compra.');
       setLoading(false);
     }
+  };
+
+  const handleAdicionarAoCarrinho = () => {
+    if (!onAdicionarAoCarrinho) return;
+    onAdicionarAoCarrinho(item, quantidade);
+    setErrorMsg(null);
+    setSuccessMsg(
+      ehProjetil
+        ? `${quantidade / lote} ${quantidade / lote === 1 ? 'dúzia' : 'dúzias'} de ${item.nome} no carrinho!`
+        : `${quantidade}x ${item.nome} no carrinho!`
+    );
+    setTimeout(() => setSuccessMsg(null), 1400);
   };
 
   const handleExecutarEquipar = async (e?: React.MouseEvent) => {
@@ -1191,6 +1209,28 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
         ) : (
           /* Rodapé do Mercado */
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-3 border-t border-[#3d2a1c]">
+            {onAdicionarAoCarrinho && (
+              <GothicButton
+                id="btn-adicionar-ao-carrinho"
+                variant="secondary"
+                size="sm"
+                width="auto"
+                className="w-full sm:w-auto order-3 sm:order-1"
+                onClick={handleAdicionarAoCarrinho}
+                disabled={loading || bloqueadoPorEpico || bloqueadoPorArcano}
+                title={
+                  bloqueadoPorEpico
+                    ? 'Arsenal Épico Restrito'
+                    : bloqueadoPorArcano
+                      ? 'Mercado Arcano Restrito'
+                      : 'Marcar este item no carrinho de compras'
+                }
+                icon={<ShoppingCart size={13} />}
+              >
+                {noCarrinho ? 'Atualizar no carrinho' : 'Adicionar ao carrinho'}
+              </GothicButton>
+            )}
+
             <GothicButton
               variant="secondary"
               size="sm"

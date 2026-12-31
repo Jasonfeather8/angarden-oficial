@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, Search, Coins, Hammer } from 'lucide-react';
+import { User, Search, Coins, Hammer, ShoppingCart } from 'lucide-react';
 import { GothicButton } from '../GothicButton';
 import type { FichaCompleta } from '../../types';
 
@@ -9,13 +9,18 @@ interface CabecalhoDoMercadoProps {
   loadingFicha: boolean;
   saldoAtual: number;
   canManageCatalog: boolean;
+  /** O carrinho pertence ao catálogo: na área de Trocas o botão não aparece. */
+  mostrarCarrinho: boolean;
+  quantidadeNoCarrinho: number;
   onAbrirSelecaoComprador: () => void;
   onCriarMercadoria: () => void;
+  onAbrirCarrinho: () => void;
 }
 
 /**
- * Ações do cabeçalho da tela: seleção do personagem comprador, bolsa de moedas
- * e o botão de criação de mercadoria (exclusivo do Administrador).
+ * Ações do cabeçalho da tela: seleção do personagem comprador, bolsa de moedas,
+ * o botão de criação de mercadoria (exclusivo do Administrador) e o carrinho de
+ * compras, no extremo direito.
  */
 export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
   tenantId,
@@ -23,8 +28,11 @@ export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
   loadingFicha,
   saldoAtual,
   canManageCatalog,
+  mostrarCarrinho,
+  quantidadeNoCarrinho,
   onAbrirSelecaoComprador,
   onCriarMercadoria,
+  onAbrirCarrinho,
 }) => (
   <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
     {/* Botão de Seleção de Personagem Comprador (Abre Modal Elegante) */}
@@ -90,6 +98,32 @@ export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
           Criar Mercadoria
         </GothicButton>
       </div>
+    )}
+
+    {/* Carrinho de Compras (Extremo Direito): abre o painel deslizante do carrinho */}
+    {mostrarCarrinho && (
+      <button
+        id="btn-abrir-carrinho"
+        type="button"
+        onClick={onAbrirCarrinho}
+        className="relative col-span-2 sm:col-span-1 justify-self-end flex items-center justify-center h-10 w-10 bg-[#120f0d]/95 hover:bg-[#1c140d] border border-[#5a4225] hover:border-[#c5a059] rounded-xs shadow-[0_2px_8px_rgba(0,0,0,0.8)] transition-all cursor-pointer group"
+        title="Abrir o carrinho de compras"
+        aria-label={
+          quantidadeNoCarrinho > 0
+            ? `Abrir o carrinho de compras (${quantidadeNoCarrinho} ${quantidadeNoCarrinho === 1 ? 'item' : 'itens'})`
+            : 'Abrir o carrinho de compras (vazio)'
+        }
+      >
+        <ShoppingCart size={16} className="text-[#c5a059] group-hover:text-[#f2dfa8] transition-colors" />
+        {quantidadeNoCarrinho > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full border border-[#c5a059] bg-[#2a1d10] font-cinzel text-[9px] font-bold text-[#f2dfa8] shadow-[0_0_6px_rgba(197,160,89,0.6)]"
+          >
+            {quantidadeNoCarrinho}
+          </span>
+        )}
+      </button>
     )}
 
   </div>

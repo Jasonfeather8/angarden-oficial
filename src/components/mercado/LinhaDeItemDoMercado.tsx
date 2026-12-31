@@ -1,5 +1,5 @@
 import React from 'react';
-import { Lock, Coins } from 'lucide-react';
+import { Lock, Coins, ShoppingCart } from 'lucide-react';
 import { GothicButton } from '../GothicButton';
 import { MolduraDeItem } from '../MolduraDeItem';
 import { LOTE_PROJETEIS } from '../../services/mercadoService';
@@ -10,7 +10,10 @@ interface LinhaDeItemDoMercadoProps {
   rotuloCategoria?: string;
   temPermissaoEpica: boolean;
   temPermissaoArcano: boolean;
+  /** O item já está marcado no carrinho de compras. */
+  noCarrinho: boolean;
   onAbrirDetalhes: (item: MercadoItem) => void;
+  onAdicionarAoCarrinho: (item: MercadoItem) => void;
   onPreloadDetalhes: () => void;
 }
 
@@ -24,7 +27,9 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
   rotuloCategoria,
   temPermissaoEpica,
   temPermissaoArcano,
+  noCarrinho,
   onAbrirDetalhes,
+  onAdicionarAoCarrinho,
   onPreloadDetalhes,
 }) => {
   const bloqueadoEpico = item.is_epico && !temPermissaoEpica;
@@ -194,8 +199,8 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
 
       {/* BOTÕES DE AÇÃO: INFO & COMPRAR (No mobile ficam em barra inferior ergonômica, no sm/md voltam para a grade) */}
       <div className="flex sm:contents items-center justify-between sm:justify-center gap-2 pt-1 sm:pt-0 border-t border-[#3a2c1d]/60 sm:border-0">
-        {/* 3. BOTÃO DE INFORMAÇÃO (i) CIRCULAR CRAVADO NO METAL */}
-        <div className="sm:col-span-1 flex items-center justify-center shrink-0">
+        {/* 3. BOTÃO DE INFORMAÇÃO (i) E CARRINHO DE COMPRAS (adição rápida) */}
+        <div className="sm:col-span-1 flex items-center justify-center gap-1 shrink-0">
           <button
             type="button"
             onClick={(e) => {
@@ -226,6 +231,47 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
             >
               i
             </span>
+          </button>
+
+          {/* CARRINHO: marca a mercadoria no carrinho de compras sem abrir o modal */}
+          <button
+            id={`btn-carrinho-${item.id}`}
+            type="button"
+            disabled={bloqueado}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!bloqueado) {
+                onAdicionarAoCarrinho(item);
+              }
+            }}
+            className={`w-[26px] h-[26px] rounded-xs flex items-center justify-center shrink-0 transition-all ${
+              bloqueado
+                ? 'opacity-50 cursor-not-allowed'
+                : 'hover:scale-105 hover:brightness-125 cursor-pointer active:scale-95'
+            }`}
+            style={{
+              background: noCarrinho
+                ? 'linear-gradient(180deg, #4a3413 0%, #2a1d0c 50%, #150e05 100%)'
+                : 'linear-gradient(180deg, #303942 0%, #191f25 50%, #0c0e11 100%)',
+              border: `1px solid ${noCarrinho ? '#c5a059' : '#4a5866'}`,
+              boxShadow: 'inset 0 1.5px 2px rgba(0,0,0,0.95), 0 1px 2px rgba(0,0,0,0.6)',
+            }}
+            title={
+              bloqueado
+                ? rotuloBloqueio
+                : noCarrinho
+                  ? `${item.nome} já está no carrinho — clique para atualizar a quantidade`
+                  : `Adicionar ${item.nome} ao carrinho`
+            }
+            aria-label={
+              bloqueado
+                ? rotuloBloqueio
+                : noCarrinho
+                  ? `${item.nome} já está no carrinho`
+                  : `Adicionar ${item.nome} ao carrinho`
+            }
+          >
+            <ShoppingCart size={12} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
           </button>
         </div>
 

@@ -1,4 +1,4 @@
-import { MercadoItem, CategoriaMercado, FichaCompleta } from '@/types';
+import { MercadoItem, CategoriaMercado, FichaCompleta, ItemInventarioFicha } from '@/types';
 import { supabase } from '@/integrations/supabase/client';
 import { useSessionStore } from '@/store/useSessionStore';
 import { fichaService } from './fichaService';
@@ -17,6 +17,11 @@ export function loteDeCompra(item: MercadoItem): number {
 // O preço de projéteis é o da dúzia, por isso a divisão pelo lote.
 export function custoDaCompra(item: MercadoItem, quantidade: number): number {
   return item.preco * (quantidade / loteDeCompra(item));
+}
+
+/** Quantidade com que um item entra no carrinho: uma dúzia para projéteis, uma unidade para o resto. */
+export function quantidadeInicialDeCompra(item: MercadoItem): number {
+  return loteDeCompra(item) > 1 ? LOTE_PROJETEIS : 1;
 }
 
 const COLUNAS_TIPADAS = ['nome', 'categoria', 'material', 'peso', 'dano', 'rd_base', 'preco', 'is_epico', 'efeito', 'descricao', 'icone_tipo', 'imagem_url'] as const;
@@ -290,6 +295,84 @@ async function upsertMercadoria(item: MercadoItem, operation: 'criar' | 'atualiz
   return item;
 }
 
+/**
+ * Junta a mercadoria comprada ao inventário da ficha: quando o item já existe,
+ * soma a quantidade e consolida os atributos técnicos; senão, cria a linha.
+ */
+function aplicarItemAoInventario(
+  inventario: ItemInventarioFicha[],
+  item: MercadoItem,
+  quantidade: number
+): void {
+  const itemExistenteIndex = inventario.findIndex(
+    (inv) => inv.item.toLowerCase() === item.nome.toLowerCase()
+  );
+
+  const desc = item.citacao || item.descricao || (item.efeito ? `${item.material || ''} - ${item.efeito}` : (item.material || 'Item adquirido no mercado'));
+
+  const itemProps = {
+    item: item.nome,
+    nome: item.nome,
+    peso: Number((item.peso || 0).toFixed(2)),
+    descricao: desc,
+    descricao_completa: item.descricao || item.informacoes || item.efeito || desc,
+    citacao: item.citacao || item.informacoes,
+    informacoes: item.informacoes || item.citacao || item.descricao,
+    categoria: item.categoria,
+    subcategoria: item.subcategoria,
+    tipo: item.tipo,
+    material: item.material,
+    preco: item.preco !== undefined ? item.preco : 0,
+    dano: item.dano,
+    dano_arma: item.dano,
+    resist: item.resist !== undefined ? item.resist : (item as { resistencia?: number }).resistencia,
+    tensao: item.tensao,
+    prec: item.prec,
+    rd_base: item.rd_base,
+    rd_por_peca: item.rd_por_peca,
+    efeito: item.efeito,
+    efeito_resumo: item.efeito_resumo || item.efeito,
+    efeito_completo: item.efeito_completo || item.efeito,
+    requisitos: item.requisitos || item.material,
+    is_raro: Boolean(item.is_epico),
+    is_epico: Boolean(item.is_epico),
+    imagem_url: item.imagem_url,
+    icone_tipo: item.icone_tipo,
+  };
+
+  if (itemExistenteIndex >= 0) {
+    // Atualiza quantidade e consolida todos os atributos técnicos do item
+    const it = inventario[itemExistenteIndex];
+    const novaQtd = (it.quantidade || 1) + quantidade;
+    Object.assign(it, itemProps, {
+      id: it.id,
+      quantidade: novaQtd,
+      peso: Number(((it.peso || item.peso || 0)).toFixed(2)),
+      is_raro: Boolean(item.is_epico || it.is_raro),
+      is_epico: Boolean(item.is_epico || it.is_epico),
+    });
+  } else {
+    inventario.push({
+      id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      quantidade: quantidade,
+      ...itemProps,
+    });
+  }
+}
+
+export interface LinhaDeCompraEmLote {
+  item: MercadoItem;
+  quantidade: number;
+}
+
+export interface ResultadoCompraEmLote {
+  /** Total pago pelas linhas do carrinho, já com o preço por dúzia dos projéteis. */
+  total: number;
+  saldoRestante: number;
+  novoPeso: number;
+  fichaAtualizada: FichaCompleta;
+}
+
 export const mercadoService = {
   listarItens,
   buscarItens,
@@ -327,64 +410,8 @@ export const mercadoService = {
     ficha.recursos.dinheiro = novoDinheiro;
 
     // Adiciona o item comprado ao inventário
-    const pesoAcrescentado = (item.peso || 0) * quantidade;
     const inventarioAtual = ficha.suporte.inventario || [];
-
-    const itemExistenteIndex = inventarioAtual.findIndex(
-      (inv) => inv.item.toLowerCase() === item.nome.toLowerCase()
-    );
-
-    const desc = item.citacao || item.descricao || (item.efeito ? `${item.material || ''} - ${item.efeito}` : (item.material || 'Item adquirido no mercado'));
-
-    const itemProps = {
-      item: item.nome,
-      nome: item.nome,
-      peso: Number((item.peso || 0).toFixed(2)),
-      descricao: desc,
-      descricao_completa: item.descricao || item.informacoes || item.efeito || desc,
-      citacao: item.citacao || item.informacoes,
-      informacoes: item.informacoes || item.citacao || item.descricao,
-      categoria: item.categoria,
-      subcategoria: item.subcategoria,
-      tipo: item.tipo,
-      material: item.material,
-      preco: item.preco !== undefined ? item.preco : 0,
-      dano: item.dano,
-      dano_arma: item.dano,
-      resist: item.resist !== undefined ? item.resist : (item as { resistencia?: number }).resistencia,
-      tensao: item.tensao,
-      prec: item.prec,
-      rd_base: item.rd_base,
-      rd_por_peca: item.rd_por_peca,
-      efeito: item.efeito,
-      efeito_resumo: item.efeito_resumo || item.efeito,
-      efeito_completo: item.efeito_completo || item.efeito,
-      requisitos: item.requisitos || item.material,
-      is_raro: Boolean(item.is_epico),
-      is_epico: Boolean(item.is_epico),
-      imagem_url: item.imagem_url,
-      icone_tipo: item.icone_tipo,
-    };
-
-    if (itemExistenteIndex >= 0) {
-      // Atualiza quantidade e consolida todos os atributos técnicos do item
-      const it = inventarioAtual[itemExistenteIndex];
-      const novaQtd = (it.quantidade || 1) + quantidade;
-      Object.assign(it, itemProps, {
-        id: it.id,
-        quantidade: novaQtd,
-        peso: Number(((it.peso || item.peso || 0)).toFixed(2)),
-        is_raro: Boolean(item.is_epico || it.is_raro),
-        is_epico: Boolean(item.is_epico || it.is_epico),
-      });
-    } else {
-      inventarioAtual.push({
-        id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        quantidade: quantidade,
-        ...itemProps,
-      });
-    }
-
+    aplicarItemAoInventario(inventarioAtual, item, quantidade);
     ficha.suporte.inventario = inventarioAtual;
 
     // Recalcula ficha completa (carga_total_peso, statusCarga, defesas, penalidades)
@@ -397,6 +424,61 @@ export const mercadoService = {
     return {
       sucesso: true,
       mensagem: `Compra de ${quantidade}x ${item.nome} realizada com sucesso!`,
+      saldoRestante: fichaAtualizada.recursos.dinheiro,
+      novoPeso: fichaAtualizada.recursos.carga_total_peso,
+      fichaAtualizada,
+    };
+  },
+
+  /**
+   * Compra do carrinho: uma única leitura da ficha, validação de todas as linhas
+   * antes de gravar e uma única gravação. Ou o carrinho inteiro é comprado, ou
+   * nada é — nenhuma linha fica pela metade.
+   */
+  efetuarCompraEmLote: async ({
+    fichaId,
+    linhas,
+  }: {
+    fichaId: string;
+    linhas: LinhaDeCompraEmLote[];
+  }): Promise<ResultadoCompraEmLote> => {
+    if (linhas.length === 0) {
+      throw new Error('O carrinho está vazio.');
+    }
+
+    const ficha = await withTimeout(fichaService.getFicha(fichaId, { ignorarCache: true }));
+    if (!ficha) {
+      throw new Error('Ficha do personagem não encontrada.');
+    }
+
+    const total = Number(
+      linhas.reduce((soma, linha) => soma + custoDaCompra(linha.item, linha.quantidade), 0).toFixed(2)
+    );
+    const saldoAtual = ficha.recursos?.dinheiro || 0;
+
+    if (saldoAtual < total) {
+      throw new Error(
+        `Saldo insuficiente. Você possui ${saldoAtual} Moedas e o carrinho custa ${total}.`
+      );
+    }
+
+    ficha.recursos.dinheiro = Number((saldoAtual - total).toFixed(2));
+
+    const inventarioAtual = ficha.suporte.inventario || [];
+    for (const linha of linhas) {
+      aplicarItemAoInventario(inventarioAtual, linha.item, linha.quantidade);
+    }
+    ficha.suporte.inventario = inventarioAtual;
+
+    // Recalcula ficha completa (carga_total_peso, statusCarga, defesas, penalidades)
+    const fichaAtualizada = fichaService.calcularEngine(ficha);
+    const salvo = await withTimeout(fichaService.saveFicha(fichaId, fichaAtualizada));
+    if (!salvo) {
+      throw new Error('Não foi possível gravar a compra na ficha do personagem. Tente novamente.');
+    }
+
+    return {
+      total,
       saldoRestante: fichaAtualizada.recursos.dinheiro,
       novoPeso: fichaAtualizada.recursos.carga_total_peso,
       fichaAtualizada,

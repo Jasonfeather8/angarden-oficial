@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ShoppingBag, Package, Crown, Wand2, ArrowLeftRight } from 'lucide-react';
 import { PageShell } from '../components/PageShell';
@@ -21,6 +21,9 @@ import { ModalDetalhesCompraLazy, preloadModalDetalhesCompra } from '../componen
 import { useCatalogoDoMercado } from '../components/mercado/useCatalogoDoMercado';
 import { useCompradorDoMercado } from '../components/mercado/useCompradorDoMercado';
 import { useModaisDoMercado } from '../components/mercado/useModaisDoMercado';
+import { PainelDoCarrinho } from '../components/mercado/PainelDoCarrinho';
+import { useCarrinhoDoMercado } from '../store/useCarrinhoDoMercado';
+import { quantidadeInicialDeCompra } from '../services/mercadoService';
 import { CABECALHO_POR_SECAO, type SecaoMercado } from '../components/mercado/catalogoMercado';
 
 export const MercadoPage: React.FC = () => {
@@ -31,6 +34,13 @@ export const MercadoPage: React.FC = () => {
   const comprador = useCompradorDoMercado();
   const catalogo = useCatalogoDoMercado();
   const modais = useModaisDoMercado({ onCatalogoAlterado: catalogo.invalidarCatalogo });
+  const itensDoCarrinho = useCarrinhoDoMercado((state) => state.itens);
+  const adicionarAoCarrinho = useCarrinhoDoMercado((state) => state.adicionar);
+  const [carrinhoAberto, setCarrinhoAberto] = useState(false);
+  const idsNoCarrinho = useMemo(
+    () => new Set(itensDoCarrinho.map((linha) => linha.item.id)),
+    [itensDoCarrinho]
+  );
   const [secaoAtiva, setSecaoAtiva] = useState<SecaoMercado>(catalogo.secaoMercado);
   const [searchParams, setSearchParams] = useSearchParams();
   const modo: ModoDoMercado = searchParams.get('area') === 'trocas' ? 'trocas' : 'catalogo';
@@ -64,6 +74,14 @@ export const MercadoPage: React.FC = () => {
 
   useEffect(() => agendarEmOciosidade(preloadModalDetalhesCompra), []);
 
+  // O carrinho pertence a um único comprador: trocar o personagem o esvazia.
+  useEffect(() => {
+    useCarrinhoDoMercado.getState().limpar();
+  }, [comprador.personagemId]);
+
+  // O carrinho vive apenas enquanto a tela do Mercado está montada.
+  useEffect(() => () => useCarrinhoDoMercado.getState().limpar(), []);
+
   return (
     <>
       <PageShell id="page-mercado" variant="padrao" className="select-none"
@@ -91,8 +109,11 @@ export const MercadoPage: React.FC = () => {
             loadingFicha={comprador.loadingFicha}
             saldoAtual={comprador.saldoAtual}
             canManageCatalog={canManageCatalog && modo !== 'trocas'}
+            mostrarCarrinho={modo !== 'trocas'}
+            quantidadeNoCarrinho={itensDoCarrinho.length}
             onAbrirSelecaoComprador={modais.abrirSelecaoComprador}
             onCriarMercadoria={modais.abrirCriacao}
+            onAbrirCarrinho={() => setCarrinhoAberto(true)}
           />
         }
       >
@@ -160,7 +181,9 @@ export const MercadoPage: React.FC = () => {
                 rotuloCategoria={catalogo.rotuloEscopo}
                 temPermissaoEpica={comprador.temPermissaoEpica}
                 temPermissaoArcano={comprador.temPermissaoArcano}
+                idsNoCarrinho={idsNoCarrinho}
                 onAbrirDetalhes={modais.abrirDetalhes}
+                onAdicionarAoCarrinho={(item) => adicionarAoCarrinho(item, quantidadeInicialDeCompra(item))}
                 onPreloadDetalhes={preloadModalDetalhesCompra}
                 onRecarregar={catalogo.recarregarItens}
                 page={catalogo.page}
@@ -192,6 +215,8 @@ export const MercadoPage: React.FC = () => {
             temPermissaoArcano={comprador.temPermissaoArcano}
             temPermissaoCompra={comprador.temPermissaoCompra}
             onConfirmarCompra={comprador.confirmarCompra}
+            onAdicionarAoCarrinho={adicionarAoCarrinho}
+            noCarrinho={modais.selectedItem ? idsNoCarrinho.has(modais.selectedItem.id) : false}
             canManageCatalog={canManageCatalog}
             onEditar={modais.abrirEdicao}
             onExcluir={modais.excluirMercadoria}
@@ -219,6 +244,18 @@ export const MercadoPage: React.FC = () => {
         personagens={comprador.listaPersonagens}
         personagemSelecionadoId={comprador.personagemId}
         onSelecionar={comprador.selecionarComprador}
+      />
+
+      {/* ========================================================================= */}
+      {/* TELA 3.4 - PAINEL DESLIZANTE DO CARRINHO DE COMPRAS */}
+      {/* ========================================================================= */}
+      <PainelDoCarrinho
+        aberto={carrinhoAberto}
+        onFechar={() => setCarrinhoAberto(false)}
+        saldoAtual={comprador.saldoAtual}
+        nomeComprador={comprador.fichaDoComprador?.identidade?.nome_personagem}
+        temPermissaoCompra={comprador.temPermissaoCompra}
+        onFinalizar={comprador.comprarCarrinho}
       />
 
     </>

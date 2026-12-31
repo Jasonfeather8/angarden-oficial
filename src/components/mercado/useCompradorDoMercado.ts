@@ -4,6 +4,7 @@ import { useFichaStore } from '../../store/useFichaStore';
 import { fichaService } from '../../services/fichaService';
 import { mercadoService } from '../../services/mercadoService';
 import { withTimeout } from '../../utils/withTimeout';
+import type { LinhaDoCarrinho } from '../../store/useCarrinhoDoMercado';
 import type { FichaCompleta, MercadoItem } from '../../types';
 import type { PersonagemResumo } from '../ModalSelecionarComprador';
 
@@ -101,14 +102,22 @@ export function useCompradorDoMercado() {
     setStoreCharacterId(novoId);
   };
 
-  // Confirmação de compra no modal
-  const confirmarCompra = async (item: MercadoItem, quantidade: number) => {
+  /**
+   * A compra é leitura-modificação-escrita da ficha: com alterações pendentes na
+   * tela da ficha, a gravação descartaria o que ainda não foi salvo.
+   */
+  const garantirFichaSemAlteracoesPendentes = () => {
     const store = useFichaStore.getState();
     if (store.characterId === personagemId && store.hasUnsavedChanges) {
       throw new Error(
         'Há alterações não salvas na ficha deste personagem. Abra a ficha, use o botão Salvar e volte para concluir a compra.'
       );
     }
+  };
+
+  // Confirmação de compra no modal
+  const confirmarCompra = async (item: MercadoItem, quantidade: number) => {
+    garantirFichaSemAlteracoesPendentes();
 
     const resultado = await mercadoService.efetuarCompra({
       fichaId: personagemId,
@@ -120,6 +129,20 @@ export function useCompradorDoMercado() {
     // com ela, sem nenhuma releitura do documento inteiro no servidor.
     aplicarFichaNaTela(personagemId, resultado.fichaAtualizada);
     useFichaStore.getState().adotarFichaGravada(personagemId, resultado.fichaAtualizada);
+  };
+
+  // Compra do carrinho: todas as linhas em uma única gravação da ficha.
+  const comprarCarrinho = async (linhas: LinhaDoCarrinho[]) => {
+    garantirFichaSemAlteracoesPendentes();
+
+    const resultado = await mercadoService.efetuarCompraEmLote({
+      fichaId: personagemId,
+      linhas,
+    });
+
+    aplicarFichaNaTela(personagemId, resultado.fichaAtualizada);
+    useFichaStore.getState().adotarFichaGravada(personagemId, resultado.fichaAtualizada);
+    return resultado;
   };
 
   return {
@@ -135,6 +158,7 @@ export function useCompradorDoMercado() {
     temPermissaoCompra,
     selecionarComprador,
     confirmarCompra,
+    comprarCarrinho,
     carregarListaPersonagens,
     carregarFicha,
   };
