@@ -13,7 +13,8 @@ import {
   converterInventarioParaMercadoItem,
   equiparItemNaFicha,
   desequiparItemDaFicha,
-  descartarItemDoInventario
+  descartarItemDoInventario,
+  OpcoesDescarteItem
 } from '../services/inventarioService';
 
 // Marca d'água rúnica para fundos de itens ornamentados
@@ -311,8 +312,8 @@ export const RPGInventoryModal: React.FC<RPGInventoryModalProps> = ({
     }
   };
 
-  const handleDescartar = async (mercItem: MercadoItem): Promise<DesfechoDescarte> => {
-    const descarte = descartarItemDoInventario(ficha, mercItem);
+  const handleDescartar = async (mercItem: MercadoItem, opcoes?: OpcoesDescarteItem): Promise<DesfechoDescarte> => {
+    const descarte = descartarItemDoInventario(ficha, mercItem, opcoes);
     // Nada casou: devolve o aviso sem mexer na ficha, para o modal explicar o motivo
     // em vez de fechar anunciando um descarte que não aconteceu.
     if (!descarte.descartado) {

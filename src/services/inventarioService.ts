@@ -123,6 +123,7 @@ export function converterInventarioParaMercadoItem(invItem: any): MercadoItem {
       ...correspondente,
       id: invItem.id || correspondente.id,
       nome: invItem.item || invItem.nome || correspondente.nome,
+      quantidade: invItem.quantidade,
       peso: typeof invItem.peso === 'number' && invItem.peso > 0 ? invItem.peso : (correspondente.peso || 0),
       preco: (invItem.preco && invItem.preco > 0) ? invItem.preco : correspondente.preco,
       dano: correspondente.dano !== undefined ? String(correspondente.dano) : (invItem.dano !== undefined ? String(invItem.dano) : undefined),
@@ -279,6 +280,7 @@ export function converterInventarioParaMercadoItem(invItem: any): MercadoItem {
     categoria: categoriaFinal,
     preco: invItem.preco !== undefined ? invItem.preco : 0,
     peso: pesoNum,
+    quantidade: invItem.quantidade,
     material: invItem.material || invItem.requisitos || 'Liga Metálica & Tecido',
     dano: invItem.dano !== undefined ? String(invItem.dano) : (isArma ? '25' : undefined),
     ponta: invItem.ponta,
@@ -1192,16 +1194,60 @@ export function recarregarAljava(ficha: FichaCompleta): { fichaAtualizada: Ficha
   return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: `Aljava recarregada: ${flecha.quantidade}/48 flechas.` };
 }
 
+function combinaComItemDescartado(it: FichaCompleta['suporte']['inventario'][number], targetId: string, targetIdLower: string, targetNomeLower: string): boolean {
+  if (!it) return false;
+  const itId = String(it.id || '').trim();
+  const itIdLower = itId.toLowerCase();
+  const itNome = String(it.item || it.nome || '').trim();
+  const itNomeLower = itNome.toLowerCase();
+  if (targetId && itId && (targetId === itId || targetIdLower === itIdLower)) return true;
+  if (targetNomeLower && itNomeLower && targetNomeLower === itNomeLower) return true;
+  if (targetIdLower && itNomeLower && targetIdLower.replace(/_/g, ' ') === itNomeLower) return true;
+  if (targetId && itId && (targetId.includes(itId) || itId.includes(targetId))) return true;
+  if (targetNomeLower.length >= 4 && itNomeLower.length >= 4) {
+    return targetNomeLower.includes(itNomeLower) || itNomeLower.includes(targetNomeLower);
+  }
+  return false;
+}
+
+function ehAlvoDeEspacoDaFicha(targetId: string): boolean {
+  return /^arma-(arma_primaria|segunda_arma|arma_suporte|arco_ld|flecha)$/.test(targetId) ||
+    ['armadura', 'armadura-equipada', 'montaria', 'montaria-equipada'].includes(targetId);
+}
+
+function unidadesDaEntrada(inventario: FichaCompleta['suporte']['inventario'], targetId: string, targetIdLower: string, targetNomeLower: string): number {
+  return inventario.reduce((total, item) => {
+    if (!combinaComItemDescartado(item, targetId, targetIdLower, targetNomeLower)) return total;
+    const quantidade = Number(item.quantidade);
+    return total + Math.max(1, Math.floor(Number.isFinite(quantidade) ? quantidade : 1));
+  }, 0);
+}
+
+export interface OpcoesDescarteItem {
+  quantidade?: number | 'tudo';
+  descartarFlechasDaAljava?: boolean;
+}
+
+export function unidadesDescartaveisDoItem(ficha: FichaCompleta, itemMercadoria: any): number {
+  const targetId = typeof itemMercadoria === 'string' ? itemMercadoria.trim() : String(itemMercadoria?.id || '').trim();
+  if (ehAlvoDeEspacoDaFicha(targetId)) return 0;
+  const targetNome = typeof itemMercadoria === 'string'
+    ? itemMercadoria.trim()
+    : String(itemMercadoria?.nome || itemMercadoria?.item || '').trim();
+  return unidadesDaEntrada(ficha.suporte?.inventario || [], targetId, targetId.toLowerCase(), targetNome.toLowerCase());
+}
+
 /**
  * Descarta (joga fora) uma mercadoria do inventário e recalcula a carga
  */
 export function descartarItemDoInventario(
   ficha: FichaCompleta,
-  itemMercadoria: any
-): { fichaAtualizada: FichaCompleta; mensagem: string; descartado: boolean } {
+  itemMercadoria: any,
+  opcoes: OpcoesDescarteItem = {}
+): { fichaAtualizada: FichaCompleta; mensagem: string; descartado: boolean; quantidadeDescartada: number } {
   const novaFicha: FichaCompleta = JSON.parse(JSON.stringify(ficha));
   if (!novaFicha.suporte) {
-    return { fichaAtualizada: novaFicha, mensagem: 'Ficha sem suporte.', descartado: false };
+    return { fichaAtualizada: novaFicha, mensagem: 'Ficha sem suporte.', descartado: false, quantidadeDescartada: 0 };
   }
   if (!novaFicha.suporte.inventario) {
     novaFicha.suporte.inventario = [];
@@ -1223,75 +1269,59 @@ export function descartarItemDoInventario(
 
   let descartado = false;
   let nomeItemFinal = targetNome || targetId || 'Mercadoria';
+  let quantidadeDescartada = 0;
+  const alvoDeEspaco = ehAlvoDeEspacoDaFicha(targetId);
 
-  // 1. Tenta encontrar e remover do inventário (por ID ou por Nome, insensível a maiúsculas/minúsculas)
-  const itemIndex = inventario.findIndex((it) => {
-    if (!it) return false;
-    const itId = String(it.id || '').trim();
-    const itIdLower = itId.toLowerCase();
-    const itNome = String(it.item || it.nome || '').trim();
-    const itNomeLower = itNome.toLowerCase();
-
-    // Match direto por ID
-    if (targetId && itId && (targetId === itId || targetIdLower === itIdLower)) {
-      return true;
-    }
-
-    // Match exato por Nome (case-insensitive)
-    if (targetNomeLower && itNomeLower && targetNomeLower === itNomeLower) {
-      return true;
-    }
-
-    // Match caso targetId seja o slug do catálogo (ex: 'espada_longa_lyriana')
-    if (targetIdLower && itNomeLower && targetIdLower.replace(/_/g, ' ') === itNomeLower) {
-      return true;
-    }
-
-    // Match caso it.id ou targetId contenham um ao outro
-    if (targetId && itId && (targetId.includes(itId) || itId.includes(targetId))) {
-      return true;
-    }
-
-    // Comparação de substring se ambos os nomes forem descritivos
-    if (targetNomeLower.length >= 4 && itNomeLower.length >= 4) {
-      if (targetNomeLower.includes(itNomeLower) || itNomeLower.includes(targetNomeLower)) {
-        return true;
+  if (!alvoDeEspaco) {
+    const indicesCorrespondentes = inventario
+      .map((it, index) => combinaComItemDescartado(it, targetId, targetIdLower, targetNomeLower) ? index : -1)
+      .filter((index) => index >= 0);
+    const limite = opcoes.quantidade === 'tudo'
+      ? Number.POSITIVE_INFINITY
+      : Math.max(1, Math.floor(Number(opcoes.quantidade) || 1));
+    let restante = limite;
+    let removidas = 0;
+    for (const index of indicesCorrespondentes) {
+      if (restante <= 0) break;
+      const it = inventario[index - removidas];
+      if (!it) continue;
+      nomeItemFinal = it.item || it.nome || nomeItemFinal;
+      const estoque = Math.max(1, Math.floor(Number(it.quantidade) || 1));
+      const retirar = Math.min(estoque, restante);
+      if (estoque > retirar) {
+        it.quantidade = estoque - retirar;
+      } else {
+        inventario.splice(index - removidas, 1);
+        removidas += 1;
       }
+      restante -= retirar;
+      quantidadeDescartada += retirar;
     }
-
-    return false;
-  });
-
-  if (itemIndex >= 0) {
-    const it = inventario[itemIndex];
-    nomeItemFinal = it.item || it.nome || nomeItemFinal;
-    if (it.quantidade && it.quantidade > 1) {
-      it.quantidade -= 1;
-    } else {
-      inventario.splice(itemIndex, 1);
-    }
-    descartado = true;
+    descartado = quantidadeDescartada > 0;
   }
 
-  // 2. Se for uma arma alocada em suporte.armamento, remove do slot também
-  if (novaFicha.suporte.armamento) {
+  // 2. Se o alvo veio de um espaço da ficha, ou não há item na mochila, tenta os espaços equipados.
+  const descartarEspacos = alvoDeEspaco || quantidadeDescartada === 0;
+  if (descartarEspacos && novaFicha.suporte.armamento) {
     const arm = novaFicha.suporte.armamento as any;
     (['arma_primaria', 'segunda_arma', 'arma_suporte', 'arco_ld', 'flecha'] as const).forEach((slotKey) => {
       const w = arm[slotKey];
       if (w && w.nome && w.nome !== 'Nenhuma') {
         const wNome = String(w.nome).trim().toLowerCase();
         const matchesSlot = targetId === `arma-${slotKey}`;
-        const matchesName = targetNomeLower && (
+        const matchesName = !alvoDeEspaco && targetNomeLower && (
           wNome === targetNomeLower ||
           wNome.includes(targetNomeLower) ||
           targetNomeLower.includes(wNome)
         );
-        const matchesId = targetId && (w.id === targetId || String(w.id || '').toLowerCase() === targetIdLower);
+        const matchesId = !alvoDeEspaco && targetId && (w.id === targetId || String(w.id || '').toLowerCase() === targetIdLower);
 
         if (matchesSlot || matchesName || matchesId) {
           nomeItemFinal = w.nome || nomeItemFinal;
           if (slotKey === 'flecha') {
-            devolverFlechasAoInventario(novaFicha, w, quantidadeNaAljava(w));
+            const flechasGuardadas = quantidadeNaAljava(w);
+            if (opcoes.descartarFlechasDaAljava) quantidadeDescartada += flechasGuardadas;
+            else devolverFlechasAoInventario(novaFicha, w, flechasGuardadas);
             arm[slotKey] = { nome: '', dano: '', quantidade: 0, peso: 0, efeito: '' };
           } else {
             arm[slotKey] = {
@@ -1304,6 +1334,7 @@ export function descartarItemDoInventario(
               obs: '',
             };
           }
+          if (quantidadeDescartada === 0) quantidadeDescartada = 1;
           descartado = true;
         }
       }
@@ -1311,11 +1342,12 @@ export function descartarItemDoInventario(
   }
 
   // 3. Se for uma armadura alocada em suporte.armadura, remove do slot
-  if (novaFicha.suporte.armadura) {
+  if (descartarEspacos && novaFicha.suporte.armadura) {
     const armadura = novaFicha.suporte.armadura as any;
     if (armadura.nome && armadura.nome !== 'Nenhuma') {
       const aNome = String(armadura.nome).trim().toLowerCase();
-      if (targetNomeLower && (aNome === targetNomeLower || targetIdLower === 'armadura')) {
+      if ((alvoDeEspaco && ['armadura', 'armadura-equipada'].includes(targetId)) ||
+          (!alvoDeEspaco && targetNomeLower && (aNome === targetNomeLower || targetIdLower === 'armadura'))) {
         nomeItemFinal = armadura.nome || nomeItemFinal;
         armadura.nome = 'Nenhuma';
         armadura.peso = 0;
@@ -1328,16 +1360,20 @@ export function descartarItemDoInventario(
         armadura.coxote = 0;
         armadura.calca = 0;
         armadura.grevas = 0;
+        if (quantidadeDescartada === 0) quantidadeDescartada = 1;
         descartado = true;
       }
     }
   }
 
   // 4. Se for uma montaria equipada, limpa o espaço da montaria
-  if (novaFicha.suporte.montaria) {
+  if (descartarEspacos && novaFicha.suporte.montaria) {
     const montaria = novaFicha.suporte.montaria as any;
     const mNome = String(montaria.nome || '').trim().toLowerCase();
-    if (mNome && mNome !== 'nenhuma' && targetNomeLower && mNome === targetNomeLower) {
+    if (mNome && mNome !== 'nenhuma' && (
+      (alvoDeEspaco && ['montaria', 'montaria-equipada'].includes(targetId)) ||
+      (!alvoDeEspaco && targetNomeLower && mNome === targetNomeLower)
+    )) {
       nomeItemFinal = montaria.nome || nomeItemFinal;
       novaFicha.suporte.montaria = {
         ...montaria,
@@ -1353,6 +1389,7 @@ export function descartarItemDoInventario(
         superiores: 0,
         inferiores: 0,
       } as any;
+      if (quantidadeDescartada === 0) quantidadeDescartada = 1;
       descartado = true;
     }
   }
@@ -1364,14 +1401,19 @@ export function descartarItemDoInventario(
       fichaAtualizada: ficha,
       mensagem: `Nada foi descartado: "${nomeItemFinal}" não está no inventário deste personagem.`,
       descartado: false,
+      quantidadeDescartada: 0,
     };
   }
 
   const fichaCalculada = fichaService.calcularEngine(novaFicha);
+  const mensagem = quantidadeDescartada === 1
+    ? `Mercadoria "${nomeItemFinal}" descartada com sucesso!`
+    : `Descartadas ${quantidadeDescartada} unidades de "${nomeItemFinal}" com sucesso!`;
   return {
     fichaAtualizada: fichaCalculada,
-    mensagem: `Mercadoria "${nomeItemFinal}" descartada com sucesso!`,
+    mensagem,
     descartado: true,
+    quantidadeDescartada,
   };
 }
 

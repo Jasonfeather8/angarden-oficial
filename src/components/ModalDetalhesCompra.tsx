@@ -4,7 +4,13 @@ import { Modal } from './Modal';
 import { GothicButton } from './GothicButton';
 import { ItemIconVisual } from './ItemIconVisual';
 import { GradeRdPecasArmadura, calcularRdPorPeca } from './GradeRdPecasArmadura';
-import { detectarSlotEquipado, determinarSlotsEquipamento } from '../services/inventarioService';
+import {
+  detectarSlotEquipado,
+  determinarSlotsEquipamento,
+  OpcoesDescarteItem,
+  quantidadeNaAljava,
+  unidadesDescartaveisDoItem,
+} from '../services/inventarioService';
 import { loteDeCompra, custoDaCompra, LOTE_PROJETEIS, MAX_UNIDADES_PROJETEIS } from '../services/mercadoService';
 import { Coins, Weight, Shield, Swords, Sparkles, AlertCircle, CheckCircle2, Lock, Edit3, Trash2, Crosshair, Package } from 'lucide-react';
 import { camposDaCategoriaComum } from './mercado/camposMercadoComum';
@@ -38,7 +44,7 @@ export interface ModalDetalhesCompraProps {
   ficha?: FichaCompleta | null;
   onEquipar?: (item: MercadoItem, slot?: string) => Promise<void> | void;
   onDesequipar?: (slot: string) => Promise<void> | void;
-  onDescartar?: (item: MercadoItem) => Promise<DesfechoDescarte | void> | DesfechoDescarte | void;
+  onDescartar?: (item: MercadoItem, opcoes?: OpcoesDescarteItem) => Promise<DesfechoDescarte | void> | DesfechoDescarte | void;
   onConsumir?: (item: MercadoItem) => Promise<void> | void;
 }
 
@@ -110,6 +116,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
   const [excluindo, setExcluindo] = useState<boolean>(false);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState<boolean>(false);
   const [confirmandoDescarte, setConfirmandoDescarte] = useState<boolean>(false);
+  const [quantidadeDescarte, setQuantidadeDescarte] = useState<number>(1);
+  const [descartarFlechasJunto, setDescartarFlechasJunto] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -117,9 +125,14 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
     ? determinarSlotsEquipamento(ficha, item)
     : { tipo: 'outro' as const, slotsDisponiveis: [] };
   const slotEquipado = origem === 'inventario' && ficha && item ? detectarSlotEquipado(ficha, item) : null;
+  const unidadesNaMochila = origem === 'inventario' && ficha && item ? unidadesDescartaveisDoItem(ficha, item) : 0;
+  const flechasNaAljava = slotEquipado === 'flecha' && ficha ? quantidadeNaAljava(ficha.suporte.armamento?.flecha) : 0;
+  const permiteEscolherQuantidade = unidadesNaMochila > 1;
 
   useEffect(() => {
     setConfirmandoDescarte(false);
+    setQuantidadeDescarte(1);
+    setDescartarFlechasJunto(false);
     setConfirmandoExclusao(false);
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -328,13 +341,18 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
     }
   };
 
-  const handleExecutarDescarte = async () => {
+  const handleExecutarDescarte = async (descartarTudo: boolean) => {
     if (!onDescartar || loading) return;
+    const maximo = Math.max(1, unidadesNaMochila);
+    const opcoes: OpcoesDescarteItem = {
+      quantidade: descartarTudo ? 'tudo' : Math.min(maximo, Math.max(1, Math.floor(Number(quantidadeDescarte) || 1))),
+      descartarFlechasDaAljava: descartarFlechasJunto,
+    };
     setLoading(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const desfecho = await onDescartar(item);
+      const desfecho = await onDescartar(item, opcoes);
       // Nada foi removido (item de catálogo ou espaço vazio): mantém o modal aberto
       // e explica o motivo, em vez de fechar como se o descarte tivesse funcionado.
       if (desfecho && desfecho.descartado === false) {
@@ -980,16 +998,52 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
               <div className="text-xs">
                 <p className="font-bold font-cinzel text-red-200">Descartar Mercadoria da Mochila?</p>
                 <p className="text-stone-300 mt-0.5">
-                  Deseja jogar fora <strong className="text-white font-cinzel">"{item.nome}"</strong>? O item será removido do inventário. Esta ação não poderá ser desfeita.
+                  {permiteEscolherQuantidade ? (
+                    <>
+                      Escolha quantas das {unidadesNaMochila} unidades de{' '}
+                      <strong className="text-white font-cinzel">"{item.nome}"</strong> deseja jogar fora. Esta ação não poderá ser desfeita.
+                    </>
+                  ) : (
+                    <>
+                      Deseja jogar fora <strong className="text-white font-cinzel">"{item.nome}"</strong>? O item será removido do inventário. Esta ação não poderá ser desfeita.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
+            {permiteEscolherQuantidade && (
+              <div className="flex items-center gap-2 text-xs">
+                <label htmlFor="quantidade-descarte-modal" className="font-cinzel text-red-200">Quantidade:</label>
+                <input
+                  id="quantidade-descarte-modal"
+                  type="number"
+                  min={1}
+                  max={unidadesNaMochila}
+                  value={quantidadeDescarte}
+                  onChange={(event) => setQuantidadeDescarte(Math.min(unidadesNaMochila, Math.max(1, Math.floor(Number(event.target.value) || 1))))}
+                  className="w-20 rounded border border-red-700 bg-[#100d0a] px-2 py-1 text-center text-white focus:outline-none focus:ring-2 focus:ring-red-500"
+                />
+                <span>de {unidadesNaMochila} un.</span>
+              </div>
+            )}
+            {slotEquipado === 'flecha' && flechasNaAljava > 0 && (
+              <label htmlFor="descartar-flechas-aljava" className="flex items-start gap-2 text-xs text-stone-300 cursor-pointer">
+                <input
+                  id="descartar-flechas-aljava"
+                  type="checkbox"
+                  checked={descartarFlechasJunto}
+                  onChange={(event) => setDescartarFlechasJunto(event.target.checked)}
+                  className="mt-0.5 accent-red-500"
+                />
+                <span>Descartar também as {flechasNaAljava} flechas guardadas na aljava; desmarcada, elas voltam para a mochila.</span>
+              </label>
+            )}
             <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
               <GothicButton
                 variant="secondary"
                 size="xs"
                 height={32}
-                width={104}
+                width="auto"
                 className="flex-1 sm:flex-initial"
                 onClick={() => setConfirmandoDescarte(false)}
                 disabled={loading}
@@ -1001,14 +1055,29 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 variant="danger"
                 size="xs"
                 height={32}
-                width={190}
-                className="sm:flex-initial"
-                onClick={handleExecutarDescarte}
+                width="auto"
+                className="flex-1 sm:flex-initial"
+                onClick={() => handleExecutarDescarte(false)}
                 disabled={loading}
                 icon={<Trash2 size={12} />}
               >
-                {loading ? 'Descartando...' : 'Confirmar Descarte'}
+                {loading ? 'Descartando...' : permiteEscolherQuantidade ? `Descartar ${quantidadeDescarte} un.` : 'Confirmar Descarte'}
               </GothicButton>
+              {permiteEscolherQuantidade && (
+                <GothicButton
+                  id="btn-descartar-tudo-modal"
+                  variant="danger"
+                  size="xs"
+                  height={32}
+                  width="auto"
+                  className="flex-1 sm:flex-initial"
+                  onClick={() => handleExecutarDescarte(true)}
+                  disabled={loading}
+                  icon={<Trash2 size={12} />}
+                >
+                  Descartar tudo
+                </GothicButton>
+              )}
             </div>
           </div>
         )}

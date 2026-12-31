@@ -269,6 +269,7 @@ export interface MercadoItem {
   categoria: CategoriaMercado;
   preco: number;
   peso: number;
+  quantidade?: number;
   material?: string;
   dano?: string | number;
   ponta?: string;

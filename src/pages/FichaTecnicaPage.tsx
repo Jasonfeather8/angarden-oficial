@@ -44,6 +44,7 @@ import {
   equiparItemNaFicha,
   desequiparItemDaFicha,
   descartarItemDoInventario,
+  OpcoesDescarteItem,
   atirarFlecha,
   recarregarAljava,
   quantidadeNaAljava,
@@ -928,8 +929,8 @@ export const FichaTecnicaPage: React.FC = () => {
     updateFicha((prev) => recarregarAljava(prev).fichaAtualizada);
   };
 
-  const handleDescartarFicha = async (mercItem: MercadoItem): Promise<DesfechoDescarte> => {
-    const descarte = descartarItemDoInventario(ficha, mercItem);
+  const handleDescartarFicha = async (mercItem: MercadoItem, opcoes?: OpcoesDescarteItem): Promise<DesfechoDescarte> => {
+    const descarte = descartarItemDoInventario(ficha, mercItem, opcoes);
     // Nada casou: devolve o aviso sem gravar a ficha, para o modal explicar o motivo
     // em vez de fechar anunciando um descarte que não aconteceu.
     if (!descarte.descartado) {
