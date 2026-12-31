@@ -20,6 +20,8 @@ import {
   Shield,
   Footprints,
   Sword,
+  Send,
+  RotateCw,
   Package,
   Crosshair,
   Lock,
@@ -42,6 +44,10 @@ import {
   equiparItemNaFicha,
   desequiparItemDaFicha,
   descartarItemDoInventario,
+  atirarFlecha,
+  recarregarAljava,
+  quantidadeNaAljava,
+  contarFlechasNoInventario,
   isItemArmaOuArmadura
 } from '../services/inventarioService';
 import { enviarImagem } from '../services/mediaService';
@@ -912,6 +918,14 @@ export const FichaTecnicaPage: React.FC = () => {
 
   const handleDesequiparFicha = async (slot: string) => {
     updateFicha((prev) => desequiparItemDaFicha(prev, slot).fichaAtualizada);
+  };
+
+  const handleAtirarFlecha = () => {
+    updateFicha((prev) => atirarFlecha(prev).fichaAtualizada);
+  };
+
+  const handleRecarregarAljava = () => {
+    updateFicha((prev) => recarregarAljava(prev).fichaAtualizada);
   };
 
   const handleDescartarFicha = async (mercItem: MercadoItem) => {
@@ -2242,7 +2256,10 @@ export const FichaTecnicaPage: React.FC = () => {
                 const segundaArma = armamento.segunda_arma || { nome: '', dano: '', dano_arma: '', dano_total: '', resist: 0, peso: 0, efeito: '' };
                 const armaSuporte = armamento.arma_suporte || { nome: '', dano: '', dano_arma: '', dano_total: '', resist: 0, peso: 0, efeito: '' };
                 const arcoLd = armamento.arco_ld || { nome: '', dano: '', dano_flecha: '', dano_total: '', prec: 0, tensao: 0, peso: 0, efeito: '' };
-                const flecha = armamento.flecha || { nome: '', dano: '', peso: 0, efeito: '' };
+                const flecha = armamento.flecha || { nome: '', dano: '', quantidade: 0, peso: 0, efeito: '' };
+                const quantidadeFlechas = quantidadeNaAljava(flecha);
+                const flechaEquipada = quantidadeFlechas > 0;
+                const estoqueFlechas = contarFlechasNoInventario(ficha, flecha.nome || '');
 
                 const meleeList = [
                   { key: 'arma_primaria' as const, label: 'ARMA PRIMÁRIA', data: armaPrimaria },
@@ -2478,24 +2495,23 @@ export const FichaTecnicaPage: React.FC = () => {
 
                     {/* Linha 4: ARCO (LD) */}
                     <div className="space-y-0.5 pt-0.5">
-                      <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5 items-start">
-                        {/* Arco Nome */}
-                        <div className="col-span-6 sm:col-span-3 flex flex-col">
-                          <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5`}>
+                      <div className="grid grid-cols-4 sm:grid-cols-12 gap-1.5 items-end">
+                        <div className="col-span-4 sm:col-span-3 flex flex-col">
+                          <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5 truncate`}>
                             ARCO (LD)
                           </span>
-                          <div className={`h-[82px] rounded-xl ${theme.boxBg} p-2 shadow-xs`}>
-                            <textarea
+                          <div className={`h-8 rounded-xl ${theme.boxBg} flex items-center px-2 shadow-xs mb-0 sm:mb-[14px]`}>
+                            <input
+                              type="text"
                               value={arcoLd.nome || ''}
                               onChange={(e) => handleArmamentoFieldChange('arco_ld', 'nome', e.target.value)}
-                              placeholder="Nome do Arco..."
-                              className={`w-full h-full bg-transparent text-xs ${theme.textTitle} font-medium outline-none font-sans resize-none custom-scrollbar`}
+                              placeholder="Nome do Arco"
+                              className={`w-full bg-transparent text-xs ${theme.textTitle} font-medium outline-none font-sans`}
                             />
                           </div>
                         </div>
 
-                        {/* Tensão + Dano Total */}
-                        <div className="col-span-3 flex flex-col items-center">
+                        <div className="col-span-2 sm:col-span-3 flex flex-col items-center">
                           <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5 text-center`}>
                             DANO
                           </span>
@@ -2514,7 +2530,6 @@ export const FichaTecnicaPage: React.FC = () => {
                                 TENSÃO
                               </span>
                             </div>
-
                             <div className="flex flex-col items-center">
                               <div className={`w-full h-8 rounded-xl ${theme.boxBg} flex items-center justify-center shadow-xs`}>
                                 <input
@@ -2532,30 +2547,25 @@ export const FichaTecnicaPage: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Precisão */}
-                        <div className="col-span-2 sm:col-span-1 flex flex-col items-center">
-                          {/* Prec */}
-                          <div className="w-full flex flex-col items-center">
-                            <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5 text-center truncate w-full`}>
-                              PREC.
-                            </span>
-                            <div className={`w-full h-8 rounded-xl ${theme.boxBg} flex items-center justify-center shadow-xs`}>
-                              <input
-                                type="number"
-                                value={arcoLd.prec ?? 0}
-                                onChange={(e) => handleArmamentoFieldChange('arco_ld', 'prec', parseInt(e.target.value) || 0)}
-                                className={`w-full text-center bg-transparent text-xs ${theme.textTitle} font-bold outline-none font-sans`}
-                              />
-                            </div>
+                        <div className="col-span-1 flex flex-col items-center">
+                          <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5 text-center truncate w-full`}>
+                            PREC.
+                          </span>
+                          <div className={`w-full h-8 rounded-xl ${theme.boxBg} flex items-center justify-center shadow-xs mb-0 sm:mb-[14px]`}>
+                            <input
+                              type="number"
+                              value={arcoLd.prec ?? 0}
+                              onChange={(e) => handleArmamentoFieldChange('arco_ld', 'prec', parseInt(e.target.value) || 0)}
+                              className={`w-full text-center bg-transparent text-xs ${theme.textTitle} font-bold outline-none font-sans`}
+                            />
                           </div>
                         </div>
 
-                        {/* Peso */}
                         <div className="col-span-1 flex flex-col items-center">
                           <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5 text-center truncate w-full`}>
                             PESO
                           </span>
-                          <div className={`w-full h-8 rounded-xl ${theme.boxBg} flex items-center justify-center shadow-xs`}>
+                          <div className={`w-full h-8 rounded-xl ${theme.boxBg} flex items-center justify-center shadow-xs mb-0 sm:mb-[14px]`}>
                             <input
                               type="number"
                               step="0.1"
@@ -2566,40 +2576,38 @@ export const FichaTecnicaPage: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Efeito (Resumo + Botões de Ação) */}
-                        <div className="col-span-6 sm:col-span-4 flex flex-col">
+                        <div className="col-span-4 flex flex-col">
                           <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5`}>
                             EFEITO
                           </span>
-                          <div className={`h-[82px] rounded-xl ${theme.boxBg} p-2 shadow-xs flex flex-col justify-between overflow-hidden`}>
-                            <textarea
+                          <div className={`h-8 rounded-xl ${theme.boxBg} flex items-center pl-2.5 pr-1 gap-1 shadow-xs mb-0 sm:mb-[14px] overflow-hidden`}>
+                            <input
+                              type="text"
                               value={arcoLd.efeito || ''}
                               onChange={(e) => handleArmamentoFieldChange('arco_ld', 'efeito', e.target.value)}
-                              placeholder="Efeito e propriedades especiais..."
+                              placeholder="Efeito"
                               title={arcoLd.efeito_completo || arcoLd.efeito || ''}
-                              className={`w-full flex-1 bg-transparent text-xs ${theme.textTitle} font-serif italic outline-none resize-none custom-scrollbar pb-1`}
+                              className={`flex-1 bg-transparent text-xs ${theme.textTitle} outline-none font-serif italic min-w-0 pr-1 truncate`}
                             />
-                            <div className="flex items-center justify-end gap-1 pt-1 border-t border-[#3a2818]/30">
-                              <div className="flex items-center gap-0.5 bg-[#14100c]/60 p-0.5 rounded-sm border border-[#5a4225]/40">
-                                <button
-                                  type="button"
-                                  id="btn-ver-arco_ld"
-                                  onClick={() => handleOpenWeaponDetails('arco_ld', 'ARCO (LD)')}
-                                  title="Visualizar Detalhes Completos do Arco"
-                                  className="w-6 h-6 sm:w-[18px] sm:h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
-                                >
-                                  <Eye size={10} strokeWidth={2} className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  id="btn-cat-arco_ld"
-                                  onClick={() => handleOpenWeaponCatalog('arco_ld', 'ARCO (LD)')}
-                                  title="Abrir Catálogo de Armas de Longa Distância"
-                                  className="w-6 h-6 sm:w-[18px] sm:h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
-                                >
-                                  <Crosshair size={10} strokeWidth={2} className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
-                                </button>
-                              </div>
+                            <div className="flex items-center gap-0.5 shrink-0 bg-[#14100c]/60 p-0.5 rounded-sm border border-[#5a4225]/40">
+                              <button
+                                type="button"
+                                id="btn-ver-arco_ld"
+                                onClick={() => handleOpenWeaponDetails('arco_ld', 'ARCO (LD)')}
+                                title="Visualizar Detalhes Completos do Arco"
+                                className="w-6 h-6 sm:w-[18px] sm:h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
+                              >
+                                <Eye size={10} strokeWidth={2} className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                id="btn-cat-arco_ld"
+                                onClick={() => handleOpenWeaponCatalog('arco_ld', 'ARCO (LD)')}
+                                title="Abrir Catálogo de Armas de Longa Distância"
+                                className="w-6 h-6 sm:w-[18px] sm:h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90"
+                              >
+                                <Crosshair size={10} strokeWidth={2} className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -2638,12 +2646,51 @@ export const FichaTecnicaPage: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="col-span-4 sm:col-span-4 flex flex-col">
+                        <div className="col-span-2 sm:col-span-3 flex flex-col">
                           <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5`}>
-                            AÇÕES
+                            QTD
                           </span>
-                          <div className={`h-8 rounded-xl ${theme.boxBg} flex items-center justify-end px-1 gap-1 shadow-xs mb-0 sm:mb-[14px]`}>
-                            <div className="flex items-center gap-0.5 bg-[#14100c]/60 p-0.5 rounded-sm border border-[#5a4225]/40">
+                          <div className={`h-8 rounded-xl ${theme.boxBg} flex items-center px-2 gap-1 shadow-xs mb-0 sm:mb-[14px]`}>
+                            <span className={`text-xs font-bold ${theme.textTitle} whitespace-nowrap`}>{quantidadeFlechas}/48</span>
+                            <div className="flex items-center gap-0.5 shrink-0 bg-[#14100c]/60 p-0.5 rounded-sm border border-[#5a4225]/40">
+                              <button
+                                type="button"
+                                id="btn-atirar-flecha"
+                                onClick={handleAtirarFlecha}
+                                disabled={!flechaEquipada}
+                                title="Atirar uma flecha (consome 1 da aljava)"
+                                className="w-6 h-6 sm:w-[18px] sm:h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                <Send size={10} strokeWidth={2} className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                id="btn-recarregar-aljava"
+                                onClick={handleRecarregarAljava}
+                                disabled={!flechaEquipada || quantidadeFlechas >= 48 || estoqueFlechas <= 0}
+                                title="Recarregar a aljava até 48 usando as flechas do inventário"
+                                className="w-6 h-6 sm:w-[18px] sm:h-[18px] rounded-xs bg-[#1a140e] hover:bg-[#2e1f14] border border-[#8c6b41]/70 hover:border-[#fde68a] text-[#dcd1ba] hover:text-[#fde68a] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                <RotateCw size={10} strokeWidth={2} className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="col-span-4 flex flex-col">
+                          <span className={`text-[9px] sm:text-[8.5px] font-bold ${theme.textMuted} uppercase font-sans mb-0.5`}>
+                            EFEITO
+                          </span>
+                          <div className={`h-8 rounded-xl ${theme.boxBg} flex items-center pl-2.5 pr-1 gap-1 shadow-xs mb-0 sm:mb-[14px] overflow-hidden`}>
+                            <input
+                              type="text"
+                              value={flecha.efeito || ''}
+                              onChange={(e) => handleArmamentoFieldChange('flecha', 'efeito', e.target.value)}
+                              placeholder="Efeito"
+                              title={flecha.efeito_completo || flecha.efeito || ''}
+                              className={`flex-1 bg-transparent text-xs ${theme.textTitle} outline-none font-serif italic min-w-0 pr-1 truncate`}
+                            />
+                            <div className="flex items-center gap-0.5 shrink-0 bg-[#14100c]/60 p-0.5 rounded-sm border border-[#5a4225]/40">
                               <button
                                 type="button"
                                 id="btn-ver-flecha"

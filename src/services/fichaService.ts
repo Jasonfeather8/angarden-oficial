@@ -590,7 +590,7 @@ export const fichaService = {
           segunda_arma: { nome: '', dano: '', dano_arma: '', dano_total: '', resist: 0, peso: 0, efeito: '' },
           arma_suporte: { nome: '', dano: '', dano_arma: '', dano_total: '', resist: 0, peso: 0, efeito: '' },
           arco_ld: { nome: '', dano: '', dano_flecha: '', dano_total: '', prec: 0, tensao: 0, peso: 0, efeito: '' },
-          flecha: { nome: '', dano: '', peso: 0, efeito: '' },
+          flecha: { nome: '', dano: '', quantidade: 0, peso: 0, efeito: '' },
         },
         inventario: [],
         ext_per: {
@@ -875,7 +875,10 @@ export const fichaService = {
 
       const arco = clone.suporte.armamento.arco_ld;
       if (arco) {
-        const flechaDanoNum = parseInt(String(clone.suporte.armamento.flecha?.dano ?? ''), 10) || 0;
+        const flecha = clone.suporte.armamento.flecha;
+        const flechaNome = String(flecha?.nome || '').trim();
+        const flechaEquipada = flechaNome !== '' && flechaNome !== 'Nenhuma' && flechaNome !== '-';
+        const flechaDanoNum = flechaEquipada ? parseInt(String(flecha?.dano ?? ''), 10) || 0 : 0;
         arco.dano_total = String((Number(arco.tensao) || 0) + flechaDanoNum);
       }
     }

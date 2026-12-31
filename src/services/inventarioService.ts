@@ -2,6 +2,97 @@ import { MercadoItem, CategoriaMercado, FichaCompleta } from '../types';
 import { fichaService } from './fichaService';
 import { consultarLookupDeItens } from '@/services/mercadoService';
 
+const ALJAVA_MAX = 48;
+
+export function quantidadeNaAljava(flecha: any): number {
+  const nome = String(flecha?.nome || '').trim();
+  if (!nome || nome === 'Nenhuma' || nome === '-') return 0;
+  const quantidade = Number(flecha.quantidade);
+  return Math.min(ALJAVA_MAX, Math.max(1, Math.floor(Number.isFinite(quantidade) ? quantidade : 1)));
+}
+
+export function contarFlechasNoInventario(ficha: FichaCompleta, nome: string): number {
+  const nomeNormalizado = String(nome || '').trim().toLowerCase();
+  if (!nomeNormalizado) return 0;
+  return (ficha.suporte.inventario || []).reduce((total, item) => {
+    const itemNome = String(item.item || '').trim().toLowerCase();
+    const nomeCampo = String(item.nome || '').trim().toLowerCase();
+    if (itemNome !== nomeNormalizado && nomeCampo !== nomeNormalizado) return total;
+    const quantidade = Number(item.quantidade);
+    return total + (Number.isFinite(quantidade) ? quantidade : 1);
+  }, 0);
+}
+
+function devolverFlechasAoInventario(ficha: FichaCompleta, flecha: any, quantidade: number): void {
+  const nome = String(flecha?.nome || '').trim();
+  if (!nome || nome === 'Nenhuma' || nome === '-' || quantidade <= 0) return;
+  const inventario = ficha.suporte.inventario || (ficha.suporte.inventario = []);
+  const existente = inventario.find((item) =>
+    String(item.item || '').trim().toLowerCase() === nome.toLowerCase() ||
+    String(item.nome || '').trim().toLowerCase() === nome.toLowerCase()
+  );
+  if (existente) {
+    const estoque = Number(existente.quantidade);
+    existente.quantidade = (Number.isFinite(estoque) ? estoque : 1) + quantidade;
+    return;
+  }
+  inventario.push({
+    id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    item: nome,
+    nome,
+    peso: Number(flecha.peso) || 0,
+    quantidade,
+    descricao: flecha.citacao || flecha.descricao || flecha.efeito || 'Flechas devolvidas da aljava',
+    descricao_completa: flecha.descricao_completa || flecha.descricao || flecha.citacao || flecha.efeito,
+    citacao: flecha.citacao,
+    informacoes: flecha.informacoes,
+    categoria: flecha.categoria || 'mercado_progeteis',
+    subcategoria: flecha.subcategoria,
+    tipo: flecha.tipo,
+    material: flecha.material,
+    requisitos: flecha.requisitos,
+    preco: flecha.preco !== undefined ? flecha.preco : 0,
+    dano: flecha.dano,
+    ponta: flecha.ponta,
+    efeito: flecha.efeito,
+    efeito_resumo: flecha.efeito_resumo || flecha.efeito,
+    efeito_completo: flecha.efeito_completo || flecha.efeito,
+    is_epico: Boolean(flecha.is_epico),
+    is_raro: Boolean(flecha.is_epico || flecha.is_raro),
+    icone_tipo: flecha.icone_tipo || 'arrows',
+    imagem_url: flecha.imagem_url,
+  });
+}
+
+function consumirFlechasDoInventario(ficha: FichaCompleta, nome: string, quantidade: number): number {
+  const nomeNormalizado = String(nome || '').trim().toLowerCase();
+  if (!nomeNormalizado || quantidade <= 0) return 0;
+  const inventario = ficha.suporte.inventario || [];
+  let restante = Math.min(ALJAVA_MAX, Math.floor(quantidade));
+  let consumido = 0;
+  for (let index = 0; index < inventario.length && restante > 0;) {
+    const item = inventario[index];
+    const itemNome = String(item.item || '').trim().toLowerCase();
+    const nomeCampo = String(item.nome || '').trim().toLowerCase();
+    if (itemNome !== nomeNormalizado && nomeCampo !== nomeNormalizado) {
+      index += 1;
+      continue;
+    }
+    const estoque = Number(item.quantidade);
+    const disponivel = Math.max(1, Math.floor(Number.isFinite(estoque) ? estoque : 1));
+    const retirar = Math.min(disponivel, restante);
+    if (disponivel > retirar) {
+      item.quantidade = disponivel - retirar;
+      index += 1;
+    } else {
+      inventario.splice(index, 1);
+    }
+    restante -= retirar;
+    consumido += retirar;
+  }
+  return consumido;
+}
+
 /**
  * Converte um item simples do array suporte.inventario em um objeto MercadoItem completo e detalhado.
  * Tenta encontrar no catálogo do mercado para resgatar todos os atributos visuais e técnicos;
@@ -525,7 +616,7 @@ export function equiparItemNaFicha(
     it.item?.toLowerCase() === nomeLower
   );
 
-  if (itemIndex >= 0) {
+  if (itemIndex >= 0 && !(slotDesejado === 'flecha' || (!slotDesejado && isProjetil))) {
     const it = inventario[itemIndex];
     if (it.quantidade && it.quantidade > 1) {
       it.quantidade -= 1;
@@ -802,10 +893,16 @@ export function equiparItemNaFicha(
 
   } else if (slotDesejado === 'flecha' || (!slotDesejado && isProjetil)) {
     const arma = novaFicha.suporte.armamento;
-    devolverAoInventario(arma.flecha, 'mercado_progeteis');
+    const estoque = contarFlechasNoInventario(novaFicha, nomeItem);
+    devolverFlechasAoInventario(novaFicha, arma.flecha, quantidadeNaAljava(arma.flecha));
+    const quantidade = estoque > 0
+      ? Math.min(ALJAVA_MAX, estoque)
+      : 1;
+    if (estoque > 0) consumirFlechasDoInventario(novaFicha, nomeItem, quantidade);
     arma.flecha = {
       nome: nomeItem,
       dano: String(itemMercadoria.dano ?? ''),
+      quantidade,
       peso: typeof itemMercadoria.peso === 'number' ? itemMercadoria.peso : parseFloat(String(itemMercadoria.peso || 0)) || 0,
       preco: itemMercadoria.preco !== undefined ? itemMercadoria.preco : 0,
       ponta: itemMercadoria.ponta,
@@ -973,40 +1070,44 @@ export function desequiparItemDaFicha(
       ? { cabeca: Number(equipado.cabeca) || 0, tronco: Number(equipado.tronco) || 0, superiores: Number(equipado.superiores) || 0, inferiores: Number(equipado.inferiores) || 0 }
       : equipado.rd_por_peca;
 
-  novaFicha.suporte.inventario.push({
-    id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-    item: nomeItem,
-    nome: nomeItem,
-    peso: typeof equipado.peso === 'number' ? equipado.peso : parseFloat(String(equipado.peso || 0)) || 0,
-    quantidade: 1,
-    descricao: equipado.citacao || equipado.descricao || equipado.efeito || 'Item desequipado da ficha',
-    descricao_completa: equipado.descricao_completa || equipado.descricao || equipado.citacao || equipado.efeito,
-    citacao: equipado.citacao || equipado.informacoes,
-    informacoes: equipado.informacoes || equipado.citacao,
-    categoria: equipado.categoria || categoriaFallback,
-    // A montaria guarda a raça em `raca`; o reequipamento lê `subcategoria`/`tipo`.
-    subcategoria: equipado.subcategoria || (slot === 'montaria' ? equipado.raca : undefined),
-    tipo: equipado.tipo || (slot === 'montaria' ? equipado.raca : undefined),
-    material: equipado.material || equipado.raca,
-    velocidade: equipado.velocidade,
-    preco: equipado.preco !== undefined ? equipado.preco : 0,
-    dano: equipado.dano_arma !== undefined ? equipado.dano_arma : equipado.dano,
-    dano_arma: equipado.dano_arma !== undefined ? equipado.dano_arma : equipado.dano,
-    ponta: equipado.ponta,
-    resist: equipado.resist,
-    tensao: equipado.tensao,
-    prec: equipado.prec,
-    rd_base: slot === 'armadura' ? rdPorPeca.couraca : slot === 'montaria' ? rdPorPeca.tronco : equipado.rd_base,
-    rd_por_peca: rdPorPeca,
-    efeito: equipado.efeito,
-    efeito_resumo: equipado.efeito_resumo || equipado.efeito,
-    efeito_completo: equipado.efeito_completo || equipado.efeito,
-    requisitos: equipado.requisitos,
-    is_raro: Boolean(equipado.is_epico || equipado.is_raro),
-    is_epico: Boolean(equipado.is_epico),
-    imagem_url: equipado.imagem_url,
-    icone_tipo: equipado.icone_tipo,
-  });
+  if (slot === 'flecha') {
+    devolverFlechasAoInventario(novaFicha, equipado, quantidadeNaAljava(equipado));
+  } else {
+    novaFicha.suporte.inventario.push({
+      id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      item: nomeItem,
+      nome: nomeItem,
+      peso: typeof equipado.peso === 'number' ? equipado.peso : parseFloat(String(equipado.peso || 0)) || 0,
+      quantidade: 1,
+      descricao: equipado.citacao || equipado.descricao || equipado.efeito || 'Item desequipado da ficha',
+      descricao_completa: equipado.descricao_completa || equipado.descricao || equipado.citacao || equipado.efeito,
+      citacao: equipado.citacao || equipado.informacoes,
+      informacoes: equipado.informacoes || equipado.citacao,
+      categoria: equipado.categoria || categoriaFallback,
+      // A montaria guarda a raça em `raca`; o reequipamento lê `subcategoria`/`tipo`.
+      subcategoria: equipado.subcategoria || (slot === 'montaria' ? equipado.raca : undefined),
+      tipo: equipado.tipo || (slot === 'montaria' ? equipado.raca : undefined),
+      material: equipado.material || equipado.raca,
+      velocidade: equipado.velocidade,
+      preco: equipado.preco !== undefined ? equipado.preco : 0,
+      dano: equipado.dano_arma !== undefined ? equipado.dano_arma : equipado.dano,
+      dano_arma: equipado.dano_arma !== undefined ? equipado.dano_arma : equipado.dano,
+      ponta: equipado.ponta,
+      resist: equipado.resist,
+      tensao: equipado.tensao,
+      prec: equipado.prec,
+      rd_base: slot === 'armadura' ? rdPorPeca.couraca : slot === 'montaria' ? rdPorPeca.tronco : equipado.rd_base,
+      rd_por_peca: rdPorPeca,
+      efeito: equipado.efeito,
+      efeito_resumo: equipado.efeito_resumo || equipado.efeito,
+      efeito_completo: equipado.efeito_completo || equipado.efeito,
+      requisitos: equipado.requisitos,
+      is_raro: Boolean(equipado.is_epico || equipado.is_raro),
+      is_epico: Boolean(equipado.is_epico),
+      imagem_url: equipado.imagem_url,
+      icone_tipo: equipado.icone_tipo,
+    });
+  }
 
   if (slot === 'armadura') {
     const armadura = novaFicha.suporte.armadura as any;
@@ -1040,6 +1141,8 @@ export function desequiparItemDaFicha(
       superiores: 0,
       inferiores: 0,
     } as any;
+  } else if (slot === 'flecha') {
+    novaFicha.suporte.armamento.flecha = { nome: '', dano: '', quantidade: 0, peso: 0, efeito: '' };
   } else {
     (novaFicha.suporte.armamento as any)[slot] = {
       nome: 'Nenhuma',
@@ -1053,6 +1156,39 @@ export function desequiparItemDaFicha(
   }
 
   return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: `${nomeItem} voltou para a mochila!` };
+}
+
+export function atirarFlecha(ficha: FichaCompleta): { fichaAtualizada: FichaCompleta; mensagem: string } {
+  const novaFicha: FichaCompleta = JSON.parse(JSON.stringify(ficha));
+  const flecha = novaFicha.suporte.armamento.flecha;
+  const quantidade = quantidadeNaAljava(flecha);
+  if (!quantidade) {
+    return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: 'Nenhuma flecha equipada.' };
+  }
+  if (quantidade === 1) {
+    novaFicha.suporte.armamento.flecha = { nome: '', dano: '', quantidade: 0, peso: 0, efeito: '' };
+    return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: 'Flecha atirada; a aljava ficou vazia.' };
+  }
+  flecha.quantidade = quantidade - 1;
+  return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: `Flecha atirada; restam ${flecha.quantidade} na aljava.` };
+}
+
+export function recarregarAljava(ficha: FichaCompleta): { fichaAtualizada: FichaCompleta; mensagem: string } {
+  const novaFicha: FichaCompleta = JSON.parse(JSON.stringify(ficha));
+  const flecha = novaFicha.suporte.armamento.flecha;
+  const atual = quantidadeNaAljava(flecha);
+  if (!atual) {
+    return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: 'Nenhuma flecha equipada.' };
+  }
+  if (atual >= ALJAVA_MAX) {
+    return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: 'Aljava cheia (48/48).' };
+  }
+  const levado = consumirFlechasDoInventario(novaFicha, flecha.nome || '', ALJAVA_MAX - atual);
+  if (!levado) {
+    return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: 'Não há flechas iguais guardadas no inventário.' };
+  }
+  flecha.quantidade = atual + levado;
+  return { fichaAtualizada: fichaService.calcularEngine(novaFicha), mensagem: `Aljava recarregada: ${flecha.quantidade}/48 flechas.` };
 }
 
 /**
@@ -1151,15 +1287,20 @@ export function descartarItemDoInventario(
 
         if (matchesSlot || matchesName || matchesId) {
           nomeItemFinal = w.nome || nomeItemFinal;
-          arm[slotKey] = {
-            nome: 'Nenhuma',
-            dano: '0',
-            dano_arma: '0',
-            dano_total: '0',
-            resist: 0,
-            peso: 0,
-            obs: '',
-          };
+          if (slotKey === 'flecha') {
+            devolverFlechasAoInventario(novaFicha, w, quantidadeNaAljava(w));
+            arm[slotKey] = { nome: '', dano: '', quantidade: 0, peso: 0, efeito: '' };
+          } else {
+            arm[slotKey] = {
+              nome: 'Nenhuma',
+              dano: '0',
+              dano_arma: '0',
+              dano_total: '0',
+              resist: 0,
+              peso: 0,
+              obs: '',
+            };
+          }
           descartado = true;
         }
       }
