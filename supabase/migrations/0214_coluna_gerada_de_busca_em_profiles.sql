@@ -1,0 +1,1 @@
+alter table public.profiles add column busca text generated always as (public.f_unaccent(lower(coalesce(nome_completo, '')))) stored

@@ -1,0 +1,1 @@
+alter table public.friendships enable row level security

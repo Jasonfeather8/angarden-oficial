@@ -1,0 +1,1 @@
+grant select, insert, update, delete on table public.trade_proposals to service_role

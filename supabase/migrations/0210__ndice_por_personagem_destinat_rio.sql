@@ -1,0 +1,1 @@
+create index trade_proposals_destinatario_idx on public.trade_proposals (destinatario_character_id, status)

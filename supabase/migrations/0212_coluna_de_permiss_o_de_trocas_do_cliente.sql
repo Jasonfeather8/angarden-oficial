@@ -1,0 +1,1 @@
+alter table public.tenants add column permite_trocas boolean not null default true

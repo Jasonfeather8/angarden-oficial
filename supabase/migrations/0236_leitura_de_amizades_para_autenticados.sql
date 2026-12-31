@@ -1,0 +1,1 @@
+grant select on table public.friendships to authenticated

@@ -1,0 +1,1 @@
+grant select, insert, update, delete on table public.friend_invites to service_role

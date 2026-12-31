@@ -1,0 +1,1 @@
+create index trade_proposals_remetente_idx on public.trade_proposals (remetente_character_id, status)

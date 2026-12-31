@@ -1,0 +1,1 @@
+create index friend_invites_criador_idx on public.friend_invites (criador_user_id)

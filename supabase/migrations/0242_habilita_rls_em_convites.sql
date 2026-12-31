@@ -1,0 +1,1 @@
+alter table public.friend_invites enable row level security

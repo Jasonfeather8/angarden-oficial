@@ -1,0 +1,1 @@
+create unique index friendships_par_unico on public.friendships (least(solicitante_user_id, destinatario_user_id), greatest(solicitante_user_id, destinatario_user_id))

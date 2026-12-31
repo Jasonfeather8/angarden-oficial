@@ -1,0 +1,1 @@
+create policy friend_invites_select on public.friend_invites for select to authenticated using (public.is_admin() or criador_user_id = auth.uid())

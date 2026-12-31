@@ -28,6 +28,11 @@ export const cacheKeys = {
   mercadoNovidades: () => 'mercado-novidades',
   historicoXp: (escopo?: string | null) => `historico-xp:${escopo ?? ''}`,
   progressoArcano: (escopo?: string | null) => `progresso-arcano:${escopo ?? ''}`,
+  amigos: (userId?: string | null) => `amigos:${userId ?? ''}`,
+  pedidosDeAmizade: (userId?: string | null) => `amigos:pedidos:${userId ?? ''}`,
+  pendenciasSociais: (userId?: string | null) => `amigos:pendencias:${userId ?? ''}`,
+  itensNegociaveis: (characterId?: string | null) => `trocas:itens:${characterId ?? ''}`,
+  propostasDeTroca: (characterId?: string | null) => `trocas:propostas:${characterId ?? ''}`,
   /** O acervo é global, mas o Administrador enxerga também o que está oculto. */
   biblioteca: (papel?: string | null) => `biblioteca:${papel ?? ''}`,
 };
@@ -36,6 +41,8 @@ export const cacheKeys = {
 export const cacheKeyPrefixes = {
   acervoPersonagens: 'acervo-personagens',
   mestreFichas: 'mestre-fichas:',
+  amigos: 'amigos:',
+  trocas: 'trocas:',
   grimorioBloqueios: 'grimorio-bloqueios:',
   proximaSessao: 'proxima-sessao:',
   presencas: 'presencas:',

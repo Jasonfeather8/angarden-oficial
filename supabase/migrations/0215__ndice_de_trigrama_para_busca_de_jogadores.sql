@@ -1,0 +1,1 @@
+create index profiles_busca_trgm_idx on public.profiles using gin (busca gin_trgm_ops)

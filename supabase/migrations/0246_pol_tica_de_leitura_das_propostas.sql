@@ -1,0 +1,1 @@
+create policy trade_proposals_select on public.trade_proposals for select to authenticated using (public.is_admin() or remetente_user_id = auth.uid() or destinatario_user_id = auth.uid() or (public.is_mestre() and (remetente_tenant_id = public.current_tenant_id() or destinatario_tenant_id = public.current_tenant_id())))

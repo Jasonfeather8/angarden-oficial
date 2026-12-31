@@ -1,0 +1,1 @@
+create index friendships_solicitante_idx on public.friendships (solicitante_user_id, status)

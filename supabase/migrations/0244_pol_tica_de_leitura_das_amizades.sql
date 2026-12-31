@@ -1,0 +1,1 @@
+create policy friendships_select on public.friendships for select to authenticated using (public.is_admin() or solicitante_user_id = auth.uid() or destinatario_user_id = auth.uid())

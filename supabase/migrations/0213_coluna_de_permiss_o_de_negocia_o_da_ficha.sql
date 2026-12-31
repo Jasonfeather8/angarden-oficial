@@ -1,0 +1,1 @@
+alter table public.fichas add column pode_negociar boolean not null default true

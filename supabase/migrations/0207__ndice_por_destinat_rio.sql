@@ -1,0 +1,1 @@
+create index friendships_destinatario_idx on public.friendships (destinatario_user_id, status)

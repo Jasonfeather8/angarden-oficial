@@ -1,0 +1,1 @@
+grant select on table public.trade_proposals to authenticated

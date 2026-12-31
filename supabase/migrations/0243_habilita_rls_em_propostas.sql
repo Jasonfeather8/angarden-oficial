@@ -1,0 +1,1 @@
+alter table public.trade_proposals enable row level security
