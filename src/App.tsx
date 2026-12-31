@@ -19,6 +19,7 @@ import {
   CadastroPage,
   CronicasPage,
   ConviteCronicaPage,
+  ConviteAmizadePage,
   CronicaDetalhePage,
   DashboardPage,
   FichaTecnicaPage,
@@ -105,6 +106,7 @@ export default function App() {
           <Route path={ROUTES.biblioteca} element={<BibliotecaPage />} />
           <Route path={ROUTES.cronicas} element={<CronicasPage />} />
           <Route path={ROUTES.conviteCronica} element={<ConviteCronicaPage />} />
+          <Route path={ROUTES.conviteAmizade} element={<ConviteAmizadePage />} />
           <Route path={ROUTES.cronicaDetalhe} element={<CronicaDetalhePage />} />
           <Route
             path={ROUTES.painelMestre}

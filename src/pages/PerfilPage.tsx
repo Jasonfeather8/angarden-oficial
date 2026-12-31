@@ -2,6 +2,7 @@ import React from 'react';
 import { Crown, UserCheck } from 'lucide-react';
 import { PageShell } from '@/components/PageShell';
 import { FormularioDePerfil } from '@/components/perfil/FormularioDePerfil';
+import { PainelDeAmigos } from '@/components/amigos/PainelDeAmigos';
 import { usePerfilForm } from '@/components/perfil/usePerfilForm';
 import { useSessaoDoPerfil } from '@/components/perfil/useSessaoDoPerfil';
 
@@ -36,6 +37,7 @@ export const PerfilPage: React.FC = () => {
     >
       <div className="mx-auto w-full max-w-[720px] space-y-6">
         <FormularioDePerfil usuario={sessao.user} iniciais={sessao.iniciais} form={form} onSair={sessao.sair} />
+        <PainelDeAmigos />
       </div>
     </PageShell>
   );

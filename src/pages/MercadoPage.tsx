@@ -1,5 +1,5 @@
-import React, { Suspense, useEffect } from 'react';
-import { ShoppingBag, Package, Crown, Wand2 } from 'lucide-react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { ShoppingBag, Package, Crown, Wand2, ArrowLeftRight } from 'lucide-react';
 import { PageShell } from '../components/PageShell';
 import { InfiniteCategoryScroll } from '../components/InfiniteCategoryScroll';
 import { ModalCriarMercadoria } from '../components/ModalCriarMercadoria';
@@ -7,7 +7,8 @@ import { ModalSelecionarComprador } from '../components/ModalSelecionarComprador
 import { ErrorState } from '../components/ui/ErrorState';
 import { useAuthorization } from '../hooks/useAuthorization';
 import { agendarEmOciosidade } from '../utils/idleCallback';
-import { AbasDeSecao } from '../components/mercado/AbasDeSecao';
+import { AbasDeSecao, type AbaMercado } from '../components/mercado/AbasDeSecao';
+import { AreaDeTrocas } from '../components/trocas/AreaDeTrocas';
 import { BarraDeSubcategorias } from '../components/mercado/BarraDeSubcategorias';
 import { BarraDeBuscaDoCatalogo } from '../components/mercado/BarraDeBuscaDoCatalogo';
 import { CabecalhoDoMercado } from '../components/mercado/CabecalhoDoMercado';
@@ -26,7 +27,17 @@ export const MercadoPage: React.FC = () => {
   const comprador = useCompradorDoMercado();
   const catalogo = useCatalogoDoMercado();
   const modais = useModaisDoMercado({ onCatalogoAlterado: catalogo.invalidarCatalogo });
+  const [abaAtiva, setAbaAtiva] = useState<AbaMercado>(catalogo.secaoMercado);
   const cabecalho = CABECALHO_POR_SECAO[catalogo.secaoMercado];
+  const trocarAba = (aba: AbaMercado) => {
+    setAbaAtiva(aba);
+    if (aba !== 'trocas') catalogo.trocarSecao(aba);
+  };
+  const atualizarDadosDoComprador = async () => {
+    if (!comprador.personagemId) return;
+    await comprador.carregarFicha(comprador.personagemId);
+    await comprador.carregarListaPersonagens();
+  };
 
   useEffect(() => agendarEmOciosidade(preloadModalDetalhesCompra), []);
 
@@ -35,7 +46,9 @@ export const MercadoPage: React.FC = () => {
       <PageShell id="page-mercado" variant="padrao" className="select-none"
         title={
           <h2 className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            {catalogo.secaoMercado === 'epico' ? (
+            {abaAtiva === 'trocas' ? (
+              <ArrowLeftRight className="w-5 h-5 sm:w-6 sm:h-6 text-[#c5a059] shrink-0" />
+            ) : catalogo.secaoMercado === 'epico' ? (
               <Crown className="w-5 h-5 sm:w-6 sm:h-6 text-[#fbbf24] shrink-0 drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]" />
             ) : catalogo.secaoMercado === 'arcano' ? (
               <Wand2 className="w-5 h-5 sm:w-6 sm:h-6 text-[#c084fc] shrink-0 drop-shadow-[0_0_8px_rgba(168,85,247,0.6)]" />
@@ -44,17 +57,17 @@ export const MercadoPage: React.FC = () => {
             ) : (
               <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 text-[#c5a059] shrink-0" />
             )}
-            <span className="truncate">{cabecalho.titulo}</span>
+            <span className="truncate">{abaAtiva === 'trocas' ? 'Trocas & Vendas' : cabecalho.titulo}</span>
           </h2>
         }
-        subtitle={cabecalho.subtitulo}
+        subtitle={abaAtiva === 'trocas' ? 'Negocie itens com seus amigos ou venda ao mercado' : cabecalho.subtitulo}
         headerRight={
           <CabecalhoDoMercado
             tenantId={tenantId}
             fichaDoComprador={comprador.fichaDoComprador}
             loadingFicha={comprador.loadingFicha}
             saldoAtual={comprador.saldoAtual}
-            canManageCatalog={canManageCatalog}
+            canManageCatalog={canManageCatalog && abaAtiva !== 'trocas'}
             onAbrirSelecaoComprador={modais.abrirSelecaoComprador}
             onCriarMercadoria={modais.abrirCriacao}
           />
@@ -77,8 +90,17 @@ export const MercadoPage: React.FC = () => {
           {/* ========================================================================= */}
           {/* SELETORES DAS GRANDES ABAS DO MERCADO (ARSENAL, MERCADO COMUM, MERCADO ARCANO, ARSENAL ÉPICO) */}
           {/* ========================================================================= */}
-          <AbasDeSecao secaoAtiva={catalogo.secaoMercado} onTrocarSecao={catalogo.trocarSecao} />
+          <AbasDeSecao secaoAtiva={abaAtiva} onTrocarSecao={trocarAba} />
 
+          {abaAtiva === 'trocas' ? (
+            <AreaDeTrocas
+              characterId={comprador.personagemId || null}
+              nomePersonagem={comprador.fichaDoComprador?.identidade?.nome_personagem}
+              onSelecionarPersonagem={modais.abrirSelecaoComprador}
+              onDadosAlterados={atualizarDadosDoComprador}
+            />
+          ) : (
+            <>
           {/* BARRA SUPERIOR DE CATEGORIAS: ROLAGEM INFINITA */}
           <div className="w-full">
             <InfiniteCategoryScroll
@@ -132,6 +154,8 @@ export const MercadoPage: React.FC = () => {
             onPaginaAnterior={catalogo.paginaAnterior}
             onProximaPagina={catalogo.proximaPagina}
           />
+            </>
+          )}
 
         </div>
       </PageShell>

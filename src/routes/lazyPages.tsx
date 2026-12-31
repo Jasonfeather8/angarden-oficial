@@ -10,6 +10,7 @@ export const GrimorioPage = React.lazy(() => import('../pages/GrimorioPage').the
 export const BibliotecaPage = React.lazy(() => import('../pages/BibliotecaPage').then((module) => ({ default: module.BibliotecaPage })));
 export const CronicasPage = React.lazy(() => import('../pages/CronicasPage').then((module) => ({ default: module.CronicasPage })));
 export const ConviteCronicaPage = React.lazy(() => import('../pages/ConviteCronicaPage').then((module) => ({ default: module.ConviteCronicaPage })));
+export const ConviteAmizadePage = React.lazy(() => import('../pages/ConviteAmizadePage').then((module) => ({ default: module.ConviteAmizadePage })));
 export const CronicaDetalhePage = React.lazy(() => import('../pages/CronicaDetalhePage').then((module) => ({ default: module.CronicaDetalhePage })));
 export const PainelMestrePage = React.lazy(() => import('../pages/PainelMestrePage').then((module) => ({ default: module.PainelMestrePage })));
 export const PerfilPage = React.lazy(() => import('../pages/PerfilPage').then((module) => ({ default: module.PerfilPage })));
@@ -37,6 +38,7 @@ const pageImports = new Map<string, () => Promise<unknown>>([
   [ROUTES.biblioteca, () => import('../pages/BibliotecaPage')],
   [ROUTES.cronicas, () => import('../pages/CronicasPage')],
   [ROUTES.conviteCronica, () => import('../pages/ConviteCronicaPage')],
+  [ROUTES.conviteAmizade, () => import('../pages/ConviteAmizadePage')],
   [ROUTES.cronicaDetalhe, () => import('../pages/CronicaDetalhePage')],
   [ROUTES.painelMestre, () => import('../pages/PainelMestrePage')],
   [ROUTES.perfil, () => import('../pages/PerfilPage')],
@@ -72,6 +74,7 @@ const loadedRoutes = new Map<string, Promise<unknown>>();
 function routeKey(path: string): string | undefined {
   if (path.startsWith('/ficha/')) return ROUTES.ficha;
   if (path.startsWith('/cronicas/convite/')) return ROUTES.conviteCronica;
+  if (path.startsWith('/convites/amizade/')) return ROUTES.conviteAmizade;
   if (path.startsWith('/cronicas/')) return ROUTES.cronicaDetalhe;
   if (path === '/') return ROUTES.dashboard;
   return pageImports.has(path) ? path : undefined;

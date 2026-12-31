@@ -14,6 +14,7 @@ export const ROUTES = {
   cronicas: '/cronicas',
   cronicaDetalhe: '/cronicas/:cronicaId',
   conviteCronica: '/cronicas/convite/:token',
+  conviteAmizade: '/convites/amizade/:token',
   painelMestre: '/painel-mestre',
   perfil: '/perfil',
   acessoNegado: '/acesso-negado',
@@ -38,6 +39,9 @@ export const cronicaPath = (cronicaId: string): string =>
 
 export const conviteCronicaPath = (token: string): string =>
   `/cronicas/convite/${encodeURIComponent(token)}`;
+
+export const conviteAmizadePath = (token: string): string =>
+  `/convites/amizade/${encodeURIComponent(token)}`;
 
 export const isCronicaRoute = (pathname: string): boolean => pathname.startsWith('/cronicas/');
 
