@@ -1,14 +1,12 @@
 import React from 'react';
-import { ShoppingBag, Package, Crown, Wand2, ArrowLeftRight } from 'lucide-react';
+import { ShoppingBag, Package, Crown, Wand2 } from 'lucide-react';
 import type { SecaoMercado } from './catalogoMercado';
-
-export type AbaMercado = SecaoMercado | 'trocas';
 
 type TemaAba = 'dourado' | 'arcano' | 'epico';
 
 interface AbasDeSecaoProps {
-  secaoAtiva: AbaMercado;
-  onTrocarSecao: (aba: AbaMercado) => void;
+  secaoAtiva: SecaoMercado;
+  onTrocarSecao: (secao: SecaoMercado) => void;
 }
 
 const estilo = (ativo: boolean, tema: TemaAba) => {
@@ -28,12 +26,11 @@ const Aba: React.FC<{ id: string; nome: string; curto?: string; ativo: boolean; 
 );
 
 export const AbasDeSecao: React.FC<AbasDeSecaoProps> = ({ secaoAtiva, onTrocarSecao }) => (
-  <div className="grid grid-cols-5 gap-1 sm:gap-2.5 p-1 sm:p-1.5 bg-[#090705]/95 border border-[#3e2c1a] rounded-xs shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)] w-full">
+  <div className="grid grid-cols-4 gap-1 sm:gap-2.5 p-1 sm:p-1.5 bg-[#090705]/95 border border-[#3e2c1a] rounded-xs shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)] w-full">
     <Aba id="tab-secao-arsenal" nome="Arsenal" ativo={secaoAtiva === 'arsenal'} onClick={() => onTrocarSecao('arsenal')} icon={<ShoppingBag size={13} className={secaoAtiva === 'arsenal' ? 'text-[#f2dfa8]' : 'text-[#8c6b41]'} />} />
     <Aba id="tab-secao-comum" nome="Mercado Comum" curto="Comum" ativo={secaoAtiva === 'comum'} onClick={() => onTrocarSecao('comum')} icon={<Package size={13} className={secaoAtiva === 'comum' ? 'text-[#f2dfa8]' : 'text-[#8c6b41]'} />} />
     <Aba id="tab-secao-arcano" nome="Mercado Arcano" curto="Arcano" tema="arcano" ativo={secaoAtiva === 'arcano'} onClick={() => onTrocarSecao('arcano')} icon={<Wand2 size={13} className={secaoAtiva === 'arcano' ? 'text-[#c084fc]' : 'text-[#7e22ce]'} />} />
     <Aba id="tab-secao-epico" nome="Arsenal Épico" curto="Épico" tema="epico" ativo={secaoAtiva === 'epico'} onClick={() => onTrocarSecao('epico')} icon={<Crown size={13} className={secaoAtiva === 'epico' ? 'text-[#facc15]' : 'text-[#a16207]'} />} />
-    <Aba id="tab-secao-trocas" nome="Trocas & Vendas" curto="Trocas" ativo={secaoAtiva === 'trocas'} onClick={() => onTrocarSecao('trocas')} icon={<ArrowLeftRight size={13} />} />
   </div>
 );
 

@@ -1,8 +1,8 @@
 import React from 'react';
 import { Check, User, UserPlus, X } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/Skeleton';
-import { PainelSecao } from '@/components/ui/PainelSecao';
 import { ToolbarButton } from '@/components/ui/ToolbarButton';
 import type { PedidoDeAmizade } from '@/types/social';
 import type { EstadoAmigos } from './useAmigos';
@@ -25,16 +25,14 @@ export const ListaDePedidos: React.FC<ListaDePedidosProps> = ({ estado }) => {
   const pedidos = [...estado.pedidosRecebidos, ...estado.pedidosEnviados];
   if (estado.pedidos.isLoading) return <LoadingState variant="cards" label="Carregando pedidos de amizade…" />;
   if (estado.pedidos.error) return <ErrorState description={estado.pedidos.error} onRetry={estado.pedidos.reload} />;
-  if (!pedidos.length) return null;
 
-  return (
-    <PainelSecao
-      id="titulo-pedidos-amizade"
-      icon={<UserPlus className="h-4 w-4" />}
-      title="Pedidos de amizade"
-      hint={`${estado.pedidosRecebidos.length} recebidos`}
-      contentClassName="space-y-2"
-    >
+  return pedidos.length === 0 ? (
+    <EmptyState title="Nenhum pedido de amizade por aqui" variant="plano" icon={<UserPlus className="h-7 w-7" />} />
+  ) : (
+    <div className="space-y-3">
+      <h3 id="titulo-pedidos-amizade" className="font-cinzel text-xs font-bold uppercase tracking-[0.18em] text-[#d1a85a]">
+        Pedidos de amizade ({estado.pedidosRecebidos.length} recebidos)
+      </h3>
       <ul className="space-y-2">
         {pedidos.map((pedido) => {
           const respondendo = estado.acaoEmAndamento === `responder:${pedido.id}`;
@@ -70,7 +68,7 @@ export const ListaDePedidos: React.FC<ListaDePedidosProps> = ({ estado }) => {
           );
         })}
       </ul>
-    </PainelSecao>
+    </div>
   );
 };
 

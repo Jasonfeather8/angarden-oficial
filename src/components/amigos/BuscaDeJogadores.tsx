@@ -32,9 +32,9 @@ export const BuscaDeJogadores: React.FC<BuscaDeJogadoresProps> = ({ estado }) =>
 
   return (
     <section aria-labelledby="titulo-buscar-amigos" className="space-y-3">
-      <h2 id="titulo-buscar-amigos" className="font-cinzel text-xs font-bold uppercase tracking-[0.18em] text-[#d1a85a]">
+      <h3 id="titulo-buscar-amigos" className="font-cinzel text-xs font-bold uppercase tracking-[0.18em] text-[#d1a85a]">
         Buscar jogadores
-      </h2>
+      </h3>
       <div className="relative">
         <div className="flex h-10 items-center rounded-xs border border-[#5a4225] bg-[#0e0a07] px-3 shadow-[inset_0_1px_4px_rgba(0,0,0,0.9)] transition-colors focus-within:border-[#c5a059]">
           <Search size={15} className="mr-2.5 shrink-0 text-[#8c6b41]" aria-hidden="true" />

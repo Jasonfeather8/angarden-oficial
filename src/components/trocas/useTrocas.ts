@@ -3,6 +3,8 @@ import { useAsyncData } from '@/hooks/useAsyncData';
 import { useAuthorization } from '@/hooks/useAuthorization';
 import { cacheKeys } from '@/services/cacheKeys';
 import { listarAmigos } from '@/services/friendService';
+import { usePendenciasStore } from '@/store/usePendenciasStore';
+import { useFichaStore } from '@/store/useFichaStore';
 import {
   cancelarPropostaDeTroca,
   criarPropostaDeTroca,
@@ -53,6 +55,7 @@ export function useTrocas({ characterId, onDadosAlterados }: UseTrocasProps) {
       const resultado = await operacao();
       propostas.reload();
       meusItens.reload();
+      await usePendenciasStore.getState().carregar(userId, true);
       if (alteraDados) {
         itensDoAmigo.reload();
         await onDadosAlterados();
@@ -73,12 +76,21 @@ export function useTrocas({ characterId, onDadosAlterados }: UseTrocasProps) {
       return 'Proposta enviada.';
     },
   );
-  const responder = (propostaId: string, aceitar: boolean) => executar(
-    `responder-${propostaId}`, async () => {
-      await responderPropostaDeTroca(propostaId, aceitar);
-      return aceitar ? 'Proposta aceita.' : 'Proposta recusada.';
-    }, aceitar,
-  );
+  const responder = (propostaId: string, aceitar: boolean) => {
+    if (aceitar) {
+      const store = useFichaStore.getState();
+      if (store.characterId === characterId && store.hasUnsavedChanges) {
+        setErro('Você tem alterações não salvas na Ficha Técnica deste personagem. Salve a ficha antes de aceitar a proposta.');
+        return Promise.resolve(false);
+      }
+    }
+    return executar(
+      `responder-${propostaId}`, async () => {
+        await responderPropostaDeTroca(propostaId, aceitar);
+        return aceitar ? 'Proposta aceita.' : 'Proposta recusada.';
+      }, aceitar,
+    );
+  };
   const cancelar = (propostaId: string) => executar(
     `cancelar-${propostaId}`, async () => {
       await cancelarPropostaDeTroca(propostaId);
@@ -99,6 +111,7 @@ export function useTrocas({ characterId, onDadosAlterados }: UseTrocasProps) {
     propostas,
     meusItens,
     amigos,
+    recebidasPendentes: (propostas.data ?? []).filter((proposta) => proposta.status === 'pendente' && proposta.direcao === 'recebida').length,
     amigosComPersonagens: (amigos.data ?? []).filter((amigo) => amigo.personagens.length > 0),
     personagensDoAmigo: (userIdDoAmigo: string) => amigos.data?.find((amigo) => amigo.userId === userIdDoAmigo)?.personagens ?? [],
     personagemDoAmigoId,

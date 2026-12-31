@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthorization } from '@/hooks/useAuthorization';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { usePendenciasStore } from '@/store/usePendenciasStore';
 import { cacheKeys } from '@/services/cacheKeys';
 import {
   criarConviteDeAmizade,
@@ -43,6 +44,7 @@ export function useAmigos() {
       // Os resultados da busca vivem no React Query: sem isso a linha recém-pedida
       // continuaria oferecendo "Adicionar".
       await queryClient.invalidateQueries({ queryKey: ['amigos', 'busca'] });
+      await usePendenciasStore.getState().carregar(userId, true);
       setMensagem(sucesso);
     } catch (cause) {
       setErro(cause instanceof Error ? cause.message : String(cause));

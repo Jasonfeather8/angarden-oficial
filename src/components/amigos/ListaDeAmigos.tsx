@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Link2, MessageCircle, User, UserMinus, Users, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeftRight, Link2, MessageCircle, User, UserMinus, Users, X } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/Skeleton';
-import { PainelSecao } from '@/components/ui/PainelSecao';
 import { ToolbarButton } from '@/components/ui/ToolbarButton';
+import { ROUTES } from '@/routes/paths';
 import type { Amigo } from '@/types/social';
 import type { EstadoAmigos } from './useAmigos';
 
@@ -25,20 +26,19 @@ function RetratoAmigo({ amigo }: { amigo: Amigo }) {
 export const ListaDeAmigos: React.FC<ListaDeAmigosProps> = ({ estado }) => {
   const [amigoConfirmando, setAmigoConfirmando] = useState<string | null>(null);
   const amigos = estado.amigos.data ?? [];
+  const navigate = useNavigate();
 
   return (
-    <PainelSecao
-      id="titulo-meus-amigos"
-      icon={<Users className="h-4 w-4" />}
-      title="Meus amigos"
-      hint={`${amigos.length} ${amigos.length === 1 ? 'amigo' : 'amigos'}`}
-      extra={(
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="titulo-meus-amigos" className="font-cinzel text-xs font-bold uppercase tracking-[0.18em] text-[#d1a85a]">
+          Meus amigos ({amigos.length})
+        </h3>
         <ToolbarButton icon={<Link2 size={14} />} variant="primary" disabled={estado.acaoEmAndamento !== null} onClick={() => void estado.gerarConvite()}>
           Convidar por link
         </ToolbarButton>
-      )}
-      contentClassName="space-y-3"
-    >
+      </div>
+
       {estado.linkDoConvite && (
         <div className="space-y-2 rounded-xs border border-[#5a4225] bg-[#120d09] p-3">
           <div className="flex flex-wrap gap-2">
@@ -70,33 +70,17 @@ export const ListaDeAmigos: React.FC<ListaDeAmigosProps> = ({ estado }) => {
           icon={<Users className="h-7 w-7" />}
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {amigos.map((amigo) => {
             const confirmando = amigoConfirmando === amigo.userId;
             return (
               <li key={amigo.userId} className="rounded-xs border border-[#3a2c1d] bg-[#120d09]/80 p-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <RetratoAmigo amigo={amigo} />
-                    <div className="min-w-0">
-                      <h3 className="truncate font-cinzel text-sm font-bold text-[#f2dfa8]">{amigo.nome}</h3>
-                      <span className="mt-1 inline-flex max-w-full truncate rounded-xs border border-[#8c6b41]/70 bg-[#2a1d10]/80 px-2 py-0.5 font-cinzel text-[9px] uppercase tracking-wider text-[#d4af37]">{amigo.cliente}</span>
-                    </div>
+                <div className="flex min-w-0 items-center gap-3">
+                  <RetratoAmigo amigo={amigo} />
+                  <div className="min-w-0">
+                    <h4 className="truncate font-cinzel text-sm font-bold text-[#f2dfa8]">{amigo.nome}</h4>
+                    <span className="mt-1 inline-flex max-w-full truncate rounded-xs border border-[#8c6b41]/70 bg-[#2a1d10]/80 px-2 py-0.5 font-cinzel text-[9px] uppercase tracking-wider text-[#d4af37]">{amigo.cliente}</span>
                   </div>
-                  {confirmando ? (
-                    <div className="ml-auto flex gap-2">
-                      <ToolbarButton icon={<UserMinus size={14} />} variant="primary" disabled={estado.acaoEmAndamento !== null} onClick={() => void estado.desfazer(amigo.userId)}>
-                        Confirmar?
-                      </ToolbarButton>
-                      <ToolbarButton icon={<X size={14} />} onClick={() => setAmigoConfirmando(null)}>
-                        Cancelar
-                      </ToolbarButton>
-                    </div>
-                  ) : (
-                    <ToolbarButton icon={<UserMinus size={14} />} disabled={estado.acaoEmAndamento !== null} onClick={() => setAmigoConfirmando(amigo.userId)}>
-                      Desfazer amizade
-                    </ToolbarButton>
-                  )}
                 </div>
 
                 {amigo.whatsapp && (
@@ -114,7 +98,7 @@ export const ListaDeAmigos: React.FC<ListaDeAmigosProps> = ({ estado }) => {
                 )}
 
                 <div className="mt-3">
-                  <h4 className="mb-2 font-cinzel text-[9px] font-bold uppercase tracking-[0.14em] text-[#a88d61]">Personagens</h4>
+                  <h5 className="mb-2 font-cinzel text-[9px] font-bold uppercase tracking-[0.14em] text-[#a88d61]">Personagens</h5>
                   {amigo.personagens.length ? (
                     <ul className="flex flex-wrap gap-2">
                       {amigo.personagens.map((personagem) => (
@@ -132,7 +116,7 @@ export const ListaDeAmigos: React.FC<ListaDeAmigosProps> = ({ estado }) => {
 
                 {amigo.mesasComuns.length > 0 && (
                   <div className="mt-3">
-                    <h4 className="mb-2 font-cinzel text-[9px] font-bold uppercase tracking-[0.14em] text-[#a88d61]">Mesas em comum</h4>
+                    <h5 className="mb-2 font-cinzel text-[9px] font-bold uppercase tracking-[0.14em] text-[#a88d61]">Mesas em comum</h5>
                     <ul className="flex flex-wrap gap-2">
                       {amigo.mesasComuns.map((mesa) => (
                         <li key={mesa.id} className="rounded-xs border border-[#3a2c1d] bg-[#1b120b] px-2 py-1 font-serif text-xs text-[#c6a66d]">{mesa.nome}</li>
@@ -140,12 +124,38 @@ export const ListaDeAmigos: React.FC<ListaDeAmigosProps> = ({ estado }) => {
                     </ul>
                   </div>
                 )}
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {amigo.personagens.length > 0 && (
+                    <ToolbarButton
+                      icon={<ArrowLeftRight size={14} />}
+                      variant="primary"
+                      onClick={() => navigate(`${ROUTES.mercado}?area=trocas&amigo=${encodeURIComponent(amigo.userId)}`)}
+                    >
+                      Negociar
+                    </ToolbarButton>
+                  )}
+                  {confirmando ? (
+                    <>
+                      <ToolbarButton icon={<UserMinus size={14} />} variant="primary" disabled={estado.acaoEmAndamento !== null} onClick={() => void estado.desfazer(amigo.userId)}>
+                        Confirmar?
+                      </ToolbarButton>
+                      <ToolbarButton icon={<X size={14} />} onClick={() => setAmigoConfirmando(null)}>
+                        Cancelar
+                      </ToolbarButton>
+                    </>
+                  ) : (
+                    <ToolbarButton icon={<UserMinus size={14} />} disabled={estado.acaoEmAndamento !== null} onClick={() => setAmigoConfirmando(amigo.userId)}>
+                      Desfazer amizade
+                    </ToolbarButton>
+                  )}
+                </div>
               </li>
             );
           })}
         </ul>
       )}
-    </PainelSecao>
+    </div>
   );
 };
 

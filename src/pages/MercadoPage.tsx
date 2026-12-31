@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ShoppingBag, Package, Crown, Wand2, ArrowLeftRight } from 'lucide-react';
 import { PageShell } from '../components/PageShell';
 import { InfiniteCategoryScroll } from '../components/InfiniteCategoryScroll';
@@ -7,8 +8,11 @@ import { ModalSelecionarComprador } from '../components/ModalSelecionarComprador
 import { ErrorState } from '../components/ui/ErrorState';
 import { useAuthorization } from '../hooks/useAuthorization';
 import { agendarEmOciosidade } from '../utils/idleCallback';
-import { AbasDeSecao, type AbaMercado } from '../components/mercado/AbasDeSecao';
+import { AbasDeSecao } from '../components/mercado/AbasDeSecao';
+import { SeletorDeModo, type ModoDoMercado } from '../components/mercado/SeletorDeModo';
 import { AreaDeTrocas } from '../components/trocas/AreaDeTrocas';
+import { usePendenciasSociais } from '@/hooks/usePendenciasSociais';
+import { useFichaStore } from '@/store/useFichaStore';
 import { BarraDeSubcategorias } from '../components/mercado/BarraDeSubcategorias';
 import { BarraDeBuscaDoCatalogo } from '../components/mercado/BarraDeBuscaDoCatalogo';
 import { CabecalhoDoMercado } from '../components/mercado/CabecalhoDoMercado';
@@ -17,7 +21,7 @@ import { ModalDetalhesCompraLazy, preloadModalDetalhesCompra } from '../componen
 import { useCatalogoDoMercado } from '../components/mercado/useCatalogoDoMercado';
 import { useCompradorDoMercado } from '../components/mercado/useCompradorDoMercado';
 import { useModaisDoMercado } from '../components/mercado/useModaisDoMercado';
-import { CABECALHO_POR_SECAO } from '../components/mercado/catalogoMercado';
+import { CABECALHO_POR_SECAO, type SecaoMercado } from '../components/mercado/catalogoMercado';
 
 export const MercadoPage: React.FC = () => {
   // O catálogo global é gerido exclusivamente pelo Administrador.
@@ -27,16 +31,36 @@ export const MercadoPage: React.FC = () => {
   const comprador = useCompradorDoMercado();
   const catalogo = useCatalogoDoMercado();
   const modais = useModaisDoMercado({ onCatalogoAlterado: catalogo.invalidarCatalogo });
-  const [abaAtiva, setAbaAtiva] = useState<AbaMercado>(catalogo.secaoMercado);
+  const [secaoAtiva, setSecaoAtiva] = useState<SecaoMercado>(catalogo.secaoMercado);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const modo: ModoDoMercado = searchParams.get('area') === 'trocas' ? 'trocas' : 'catalogo';
+  const amigoDoLink = searchParams.get('amigo');
+  const propostasPendentes = usePendenciasSociais().propostasRecebidas;
   const cabecalho = CABECALHO_POR_SECAO[catalogo.secaoMercado];
-  const trocarAba = (aba: AbaMercado) => {
-    setAbaAtiva(aba);
-    if (aba !== 'trocas') catalogo.trocarSecao(aba);
+  const trocarSecao = (secao: SecaoMercado) => {
+    setSecaoAtiva(secao);
+    catalogo.trocarSecao(secao);
+  };
+  const trocarModo = (novo: ModoDoMercado) => {
+    const proximos = new URLSearchParams(searchParams);
+    if (novo === 'trocas') proximos.set('area', 'trocas');
+    else {
+      proximos.delete('area');
+      proximos.delete('amigo');
+    }
+    setSearchParams(proximos, { replace: true });
+  };
+  const removerAmigoDoLink = () => {
+    const proximos = new URLSearchParams(searchParams);
+    proximos.delete('amigo');
+    setSearchParams(proximos, { replace: true });
   };
   const atualizarDadosDoComprador = async () => {
     if (!comprador.personagemId) return;
     await comprador.carregarFicha(comprador.personagemId);
     await comprador.carregarListaPersonagens();
+    const store = useFichaStore.getState();
+    if (store.characterId === comprador.personagemId) await store.loadFicha(comprador.personagemId);
   };
 
   useEffect(() => agendarEmOciosidade(preloadModalDetalhesCompra), []);
@@ -46,7 +70,7 @@ export const MercadoPage: React.FC = () => {
       <PageShell id="page-mercado" variant="padrao" className="select-none"
         title={
           <h2 className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            {abaAtiva === 'trocas' ? (
+            {modo === 'trocas' ? (
               <ArrowLeftRight className="w-5 h-5 sm:w-6 sm:h-6 text-[#c5a059] shrink-0" />
             ) : catalogo.secaoMercado === 'epico' ? (
               <Crown className="w-5 h-5 sm:w-6 sm:h-6 text-[#fbbf24] shrink-0 drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]" />
@@ -57,17 +81,17 @@ export const MercadoPage: React.FC = () => {
             ) : (
               <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 text-[#c5a059] shrink-0" />
             )}
-            <span className="truncate">{abaAtiva === 'trocas' ? 'Trocas & Vendas' : cabecalho.titulo}</span>
+            <span className="truncate">{modo === 'trocas' ? 'Trocas & Vendas' : cabecalho.titulo}</span>
           </h2>
         }
-        subtitle={abaAtiva === 'trocas' ? 'Negocie itens com seus amigos ou venda ao mercado' : cabecalho.subtitulo}
+        subtitle={modo === 'trocas' ? 'Negocie itens com seus amigos ou venda ao mercado' : cabecalho.subtitulo}
         headerRight={
           <CabecalhoDoMercado
             tenantId={tenantId}
             fichaDoComprador={comprador.fichaDoComprador}
             loadingFicha={comprador.loadingFicha}
             saldoAtual={comprador.saldoAtual}
-            canManageCatalog={canManageCatalog && abaAtiva !== 'trocas'}
+            canManageCatalog={canManageCatalog && modo !== 'trocas'}
             onAbrirSelecaoComprador={modais.abrirSelecaoComprador}
             onCriarMercadoria={modais.abrirCriacao}
           />
@@ -87,73 +111,66 @@ export const MercadoPage: React.FC = () => {
             />
           )}
 
-          {/* ========================================================================= */}
-          {/* SELETORES DAS GRANDES ABAS DO MERCADO (ARSENAL, MERCADO COMUM, MERCADO ARCANO, ARSENAL ÉPICO) */}
-          {/* ========================================================================= */}
-          <AbasDeSecao secaoAtiva={abaAtiva} onTrocarSecao={trocarAba} />
+          <SeletorDeModo modo={modo} onTrocar={trocarModo} propostasPendentes={propostasPendentes} />
 
-          {abaAtiva === 'trocas' ? (
+          {modo === 'trocas' ? (
             <AreaDeTrocas
               characterId={comprador.personagemId || null}
               nomePersonagem={comprador.fichaDoComprador?.identidade?.nome_personagem}
+              saldo={comprador.saldoAtual}
+              carga={comprador.cargaAtual}
               onSelecionarPersonagem={modais.abrirSelecaoComprador}
               onDadosAlterados={atualizarDadosDoComprador}
+              amigoDoLink={amigoDoLink}
+              onAmigoDoLinkConsumido={removerAmigoDoLink}
             />
           ) : (
             <>
-          {/* BARRA SUPERIOR DE CATEGORIAS: ROLAGEM INFINITA */}
-          <div className="w-full">
-            <InfiniteCategoryScroll
-              tabs={catalogo.tabsConfig}
-              activeId={catalogo.activeCategory}
-              themeMode={catalogo.themeMode}
-              onSelect={catalogo.selecionarCategoria}
-            />
-          </div>
-
-          {/* ========================================================================= */}
-          {/* SUBCATEGORIAS VISÍVEIS DA CATEGORIA SELECIONADA */}
-          {/* ========================================================================= */}
-          {catalogo.mostrarSubcategorias && (
-            <BarraDeSubcategorias
-              subcategorias={catalogo.subcategoriasAtuais}
-              subcategoriaAtiva={catalogo.subcategoriaAtiva}
-              rotuloCategoria={catalogo.rotuloEscopo}
-              onSelecionar={catalogo.selecionarSubcategoria}
-            />
-          )}
-
-          {/* BARRA DE PESQUISA & STATUS DO CATÁLOGO DA CATEGORIA */}
-          <BarraDeBuscaDoCatalogo
-            rotuloCategoria={catalogo.rotuloEscopo}
-            subcategorias={catalogo.subcategoriasAtuais}
-            subcategoriaAtiva={catalogo.subcategoriaAtiva}
-            totalItens={catalogo.totalItens}
-            buscandoItens={catalogo.buscandoItens}
-            busca={catalogo.busca}
-            onBuscaChange={catalogo.setBusca}
-          />
-
-          {/* LISTAGEM DE ITENS DA CATEGORIA */}
-          <ListaDeItensDoMercado
-            itens={catalogo.itens}
-            carregandoItens={catalogo.carregandoItens}
-            erroItens={catalogo.erroItens}
-            erroConsulta={catalogo.erroConsulta}
-            totalItens={catalogo.totalItens}
-            rotuloCategoria={catalogo.rotuloEscopo}
-            temPermissaoEpica={comprador.temPermissaoEpica}
-            temPermissaoArcano={comprador.temPermissaoArcano}
-            onAbrirDetalhes={modais.abrirDetalhes}
-            onPreloadDetalhes={preloadModalDetalhesCompra}
-            onRecarregar={catalogo.recarregarItens}
-            page={catalogo.page}
-            totalPaginas={catalogo.totalPaginas}
-            pageSize={catalogo.pageSize}
-            isPlaceholderData={catalogo.isPlaceholderData}
-            onPaginaAnterior={catalogo.paginaAnterior}
-            onProximaPagina={catalogo.proximaPagina}
-          />
+              <AbasDeSecao secaoAtiva={secaoAtiva} onTrocarSecao={trocarSecao} />
+              <div className="w-full">
+                <InfiniteCategoryScroll
+                  tabs={catalogo.tabsConfig}
+                  activeId={catalogo.activeCategory}
+                  themeMode={catalogo.themeMode}
+                  onSelect={catalogo.selecionarCategoria}
+                />
+              </div>
+              {catalogo.mostrarSubcategorias && (
+                <BarraDeSubcategorias
+                  subcategorias={catalogo.subcategoriasAtuais}
+                  subcategoriaAtiva={catalogo.subcategoriaAtiva}
+                  rotuloCategoria={catalogo.rotuloEscopo}
+                  onSelecionar={catalogo.selecionarSubcategoria}
+                />
+              )}
+              <BarraDeBuscaDoCatalogo
+                rotuloCategoria={catalogo.rotuloEscopo}
+                subcategorias={catalogo.subcategoriasAtuais}
+                subcategoriaAtiva={catalogo.subcategoriaAtiva}
+                totalItens={catalogo.totalItens}
+                buscandoItens={catalogo.buscandoItens}
+                busca={catalogo.busca}
+                onBuscaChange={catalogo.setBusca}
+              />
+              <ListaDeItensDoMercado
+                itens={catalogo.itens}
+                carregandoItens={catalogo.carregandoItens}
+                erroItens={catalogo.erroItens}
+                erroConsulta={catalogo.erroConsulta}
+                totalItens={catalogo.totalItens}
+                rotuloCategoria={catalogo.rotuloEscopo}
+                temPermissaoEpica={comprador.temPermissaoEpica}
+                temPermissaoArcano={comprador.temPermissaoArcano}
+                onAbrirDetalhes={modais.abrirDetalhes}
+                onPreloadDetalhes={preloadModalDetalhesCompra}
+                onRecarregar={catalogo.recarregarItens}
+                page={catalogo.page}
+                totalPaginas={catalogo.totalPaginas}
+                pageSize={catalogo.pageSize}
+                isPlaceholderData={catalogo.isPlaceholderData}
+                onPaginaAnterior={catalogo.paginaAnterior}
+                onProximaPagina={catalogo.proximaPagina}
+              />
             </>
           )}
 

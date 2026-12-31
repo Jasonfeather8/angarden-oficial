@@ -18,6 +18,7 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import { useSessionStore } from '../store/useSessionStore';
 import { useAuthorization } from '../hooks/useAuthorization';
+import { usePendenciasSociais } from '../hooks/usePendenciasSociais';
 import { ROLE_LABELS } from '../auth/policies';
 import { preloadRoute } from '../routes/lazyPages';
 import { ROUTES, isCronicaRoute, isFichaRoute } from '../routes/paths';
@@ -29,7 +30,7 @@ interface MenuItem {
   to: string;
   label: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
-  badge?: string;
+  badge?: React.ReactNode;
   /** Visível apenas para Mestre e Administrador. */
   masterOnly?: boolean;
   /** Visível apenas para o Administrador da plataforma. */
@@ -42,6 +43,7 @@ export const Sidebar: React.FC = () => {
   const { isCollapsed, toggleCollapsed, mobileOpen, setMobileOpen } = useAppStore();
   const user = useSessionStore((state) => state.session?.user ?? null);
   const { role, isAdmin, isMestre, tenantId } = useAuthorization();
+  const { pedidosRecebidos } = usePendenciasSociais();
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
@@ -54,7 +56,7 @@ export const Sidebar: React.FC = () => {
     { id: 'cronicas', to: ROUTES.cronicas, label: 'Crônicas', icon: ScrollText, tenantOnly: true },
     { id: 'painel-mestre', to: ROUTES.painelMestre, label: 'Painel do Mestre', icon: Crown, masterOnly: true, badge: 'Mestre' },
     { id: 'admin', to: ROUTES.admin.root, label: 'Administração', icon: Shield, adminOnly: true, badge: 'Admin' },
-    { id: 'perfil', to: ROUTES.perfil, label: 'Meu Perfil', icon: UserCheck },
+    { id: 'perfil', to: ROUTES.perfil, label: 'Meu Perfil', icon: UserCheck, badge: pedidosRecebidos > 0 ? String(pedidosRecebidos) : undefined },
   ];
 
   const roleLabel = role ? ROLE_LABELS[role] : 'Visitante';

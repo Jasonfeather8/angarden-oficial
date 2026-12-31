@@ -30,7 +30,6 @@ export const cacheKeys = {
   progressoArcano: (escopo?: string | null) => `progresso-arcano:${escopo ?? ''}`,
   amigos: (userId?: string | null) => `amigos:${userId ?? ''}`,
   pedidosDeAmizade: (userId?: string | null) => `amigos:pedidos:${userId ?? ''}`,
-  pendenciasSociais: (userId?: string | null) => `amigos:pendencias:${userId ?? ''}`,
   itensNegociaveis: (characterId?: string | null) => `trocas:itens:${characterId ?? ''}`,
   propostasDeTroca: (characterId?: string | null) => `trocas:propostas:${characterId ?? ''}`,
   propostasDaMesa: (tenantId?: string | null) => `trocas:mesa:${tenantId ?? ''}`,
