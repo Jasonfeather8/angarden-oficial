@@ -82,6 +82,12 @@ export interface ItemDaProposta {
   imagemUrl?: string;
 }
 
+/** Linha da venda em lote ao mercado: o item do inventário e quantas unidades saem. */
+export interface ItemParaVenda {
+  itemId: string;
+  quantidade: number;
+}
+
 export interface PropostaDeTroca {
   id: string;
   tipo: TipoProposta;

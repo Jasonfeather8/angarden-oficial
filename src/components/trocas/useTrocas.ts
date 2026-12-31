@@ -11,9 +11,9 @@ import {
   listarItensNegociaveis,
   listarPropostas,
   responderPropostaDeTroca,
-  venderItemAoMercado,
+  venderItensAoMercado,
 } from '@/services/trocaService';
-import type { PropostaDeTrocaInput } from '@/types/social';
+import type { ItemParaVenda, PropostaDeTrocaInput } from '@/types/social';
 
 interface UseTrocasProps {
   characterId: string | null;
@@ -97,14 +97,22 @@ export function useTrocas({ characterId, onDadosAlterados }: UseTrocasProps) {
       return 'Proposta cancelada.';
     },
   );
-  const vender = async (itemId: string, quantidade: number) => {
-    if (!characterId) return false;
-    return executar(
-      `vender-${itemId}`, async () => {
-        const moedas = await venderItemAoMercado(characterId, itemId, quantidade);
-        return `Venda concluída. Você recebeu ${moedas.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} moedas.`;
+  const vender = async (itens: ItemParaVenda[]): Promise<{ total: number; saldo: number } | null> => {
+    if (!characterId || itens.length === 0) return null;
+    const store = useFichaStore.getState();
+    if (store.characterId === characterId && store.hasUnsavedChanges) {
+      setErro('Você tem alterações não salvas na Ficha Técnica deste personagem. Salve a ficha antes de vender ao mercado.');
+      return null;
+    }
+    let venda: { total: number; saldo: number } | null = null;
+    const sucesso = await executar(
+      'vender-itens', async () => {
+        const resposta = await venderItensAoMercado(characterId, itens);
+        venda = resposta;
+        return `Venda concluída. Você recebeu ${resposta.total.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} moedas.`;
       }, true,
     );
+    return sucesso && venda ? venda : null;
   };
 
   return {

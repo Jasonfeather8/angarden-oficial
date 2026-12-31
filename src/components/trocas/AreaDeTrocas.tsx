@@ -100,7 +100,7 @@ export const AreaDeTrocas: React.FC<AreaDeTrocasProps> = ({ characterId, nomePer
       </section>
 
       {propostaAberta && <ModalDeNegociacao characterId={characterId} nomePersonagem={nomePersonagem} trocas={trocas} tipoInicial={propostaAberta.tipo} amigoInicial={propostaAberta.amigoInicial} onClose={() => setPropostaAberta(null)} />}
-      {vendaMercadoAberta && <ModalDeVendaAoMercado trocas={trocas} onClose={() => setVendaMercadoAberta(false)} />}
+      {vendaMercadoAberta && <ModalDeVendaAoMercado trocas={trocas} saldo={saldo} onClose={() => setVendaMercadoAberta(false)} />}
       </div>
     </PainelSecao>
   );

@@ -5,6 +5,7 @@ import type {
   ItemDaProposta,
   ItemDaPropostaInput,
   ItemNegociavel,
+  ItemParaVenda,
   NegociacoesDaMesa,
   PropostaDaMesa,
   PropostaDeTroca,
@@ -161,16 +162,26 @@ export async function cancelarPropostaDeTroca(propostaId: string): Promise<void>
   }
 }
 
-export async function venderItemAoMercado(characterId: string, itemId: string, quantidade = 1): Promise<number> {
+/**
+ * Vende vários itens de uma só vez. A RPC percorre a lista em uma única transação,
+ * valida cada linha (dono, quantidade disponível, permissões) e credita o total,
+ * devolvendo quanto foi pago e o saldo que ficou na bolsa.
+ */
+export async function venderItensAoMercado(
+  characterId: string,
+  itens: ItemParaVenda[],
+): Promise<{ total: number; saldo: number }> {
   try {
-    const { data, error } = await withTimeout(Promise.resolve(supabase.rpc('vender_item_ao_mercado', {
-      p_character_id: characterId, p_item_id: itemId, p_quantidade: quantidade,
+    const { data, error } = await withTimeout(Promise.resolve(supabase.rpc('vender_itens_ao_mercado', {
+      p_character_id: characterId,
+      p_itens: itens.map((item) => ({ itemId: item.itemId, quantidade: item.quantidade })),
     })));
     if (error) throw error;
+    const pacote = (data ?? {}) as { total?: unknown; saldo?: unknown };
     invalidarCacheTrocas(characterId);
-    return Number(data) || 0;
+    return { total: Number(pacote.total) || 0, saldo: Number(pacote.saldo) || 0 };
   } catch (cause) {
-    throw erro('vender o item ao mercado', cause);
+    throw erro('vender os itens ao mercado', cause);
   }
 }
 
