@@ -1371,7 +1371,12 @@ export function unidadesDescartaveisDoItem(ficha: FichaCompleta, itemMercadoria:
   const targetNome = typeof itemMercadoria === 'string'
     ? itemMercadoria.trim()
     : String(itemMercadoria?.nome || itemMercadoria?.item || '').trim();
-  return unidadesDaEntrada(ficha.suporte?.inventario || [], targetId, targetId.toLowerCase(), targetNome.toLowerCase());
+  const targetIdLower = targetId.toLowerCase();
+  const targetNomeLower = targetNome.toLowerCase();
+  const naMochila = unidadesDaEntrada(ficha.suporte?.inventario || [], targetId, targetIdLower, targetNomeLower);
+  if (naMochila > 0) return naMochila;
+  // Sem cópia na mochila, o que estiver no espaço de Itens Equipados é o descartável.
+  return unidadesDaEntrada(ficha.suporte?.itens_equipados || [], targetId, targetIdLower, targetNomeLower);
 }
 
 /**
@@ -1409,18 +1414,20 @@ export function descartarItemDoInventario(
   let quantidadeDescartada = 0;
   const alvoDeEspaco = ehAlvoDeEspacoDaFicha(targetId);
 
-  if (!alvoDeEspaco) {
-    const indicesCorrespondentes = inventario
+  const limite = opcoes.quantidade === 'tudo'
+    ? Number.POSITIVE_INFINITY
+    : Math.max(1, Math.floor(Number(opcoes.quantidade) || 1));
+  let restante = limite;
+
+  /** Remove (ou decrementa) as unidades correspondentes dentro de uma lista da ficha. */
+  const descartarDaLista = (lista: FichaCompleta['suporte']['inventario']) => {
+    const indicesCorrespondentes = lista
       .map((it, index) => combinaComItemDescartado(it, targetId, targetIdLower, targetNomeLower) ? index : -1)
       .filter((index) => index >= 0);
-    const limite = opcoes.quantidade === 'tudo'
-      ? Number.POSITIVE_INFINITY
-      : Math.max(1, Math.floor(Number(opcoes.quantidade) || 1));
-    let restante = limite;
     let removidas = 0;
     for (const index of indicesCorrespondentes) {
       if (restante <= 0) break;
-      const it = inventario[index - removidas];
+      const it = lista[index - removidas];
       if (!it) continue;
       nomeItemFinal = it.item || it.nome || nomeItemFinal;
       const estoque = Math.max(1, Math.floor(Number(it.quantidade) || 1));
@@ -1428,11 +1435,27 @@ export function descartarItemDoInventario(
       if (estoque > retirar) {
         it.quantidade = estoque - retirar;
       } else {
-        inventario.splice(index - removidas, 1);
+        lista.splice(index - removidas, 1);
         removidas += 1;
       }
       restante -= retirar;
       quantidadeDescartada += retirar;
+    }
+  };
+
+  if (!alvoDeEspaco) {
+    // O espaço de Itens Equipados também guarda itens da mochila. Como o mesmo item
+    // pode existir nas duas listas, o id exato decide de qual delas o descarte sai;
+    // só quando não há cópia na mochila o descarte cai no que está equipado.
+    const equipados = novaFicha.suporte.itens_equipados;
+    const alvoEquipado = Boolean(targetId) && Boolean(equipados?.some((it) => String(it.id || '') === targetId));
+    if (alvoEquipado && equipados) {
+      descartarDaLista(equipados);
+    } else {
+      descartarDaLista(inventario);
+      if (quantidadeDescartada === 0 && equipados?.length) {
+        descartarDaLista(equipados);
+      }
     }
     descartado = quantidadeDescartada > 0;
   }

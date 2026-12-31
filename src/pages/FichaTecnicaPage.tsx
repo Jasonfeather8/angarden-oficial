@@ -1021,21 +1021,41 @@ export const FichaTecnicaPage: React.FC = () => {
     });
   };
 
-  const handleRemoveInventarioItem = (id: string) => {
-    const itemAlvo = (ficha?.suporte?.inventario || []).find((it) => it.id === id);
-    if (!itemAlvo) return;
-
-    // Se for uma linha de rascunho manual criada via "+ ADICIONAR" (sem preço e sem vínculo de mercadoria)
-    const isRascunhoManual = String(id).startsWith('inv-') && !itemAlvo.preco && !itemAlvo.categoria;
-
-    if (isRascunhoManual) {
-      updateFicha((prev) => ({
+  const removerLinhaDeItens = (id: string, equipado: boolean) => {
+    updateFicha((prev) => {
+      if (equipado) {
+        return {
+          ...prev,
+          suporte: {
+            ...prev.suporte,
+            itens_equipados: (prev.suporte.itens_equipados || []).filter((it) => it.id !== id),
+          },
+        };
+      }
+      return {
         ...prev,
         suporte: {
           ...prev.suporte,
           inventario: (prev.suporte.inventario || []).filter((it) => it.id !== id),
         },
-      }));
+      };
+    });
+  };
+
+  const handleRemoveItemDaLinha = (id: string, equipado: boolean) => {
+    const lista = (equipado ? ficha?.suporte?.itens_equipados : ficha?.suporte?.inventario) || [];
+    const itemAlvo = lista.find((it) => it.id === id);
+    if (!itemAlvo) return;
+
+    const nome = String(itemAlvo.item || itemAlvo.nome || '').trim().toLowerCase();
+    // Linha sem identidade: rascunho do "+ ADICIONAR", item sem nome ou com o nome
+    // genérico de mercadoria. Não há mercadoria de catálogo para descartar, então a
+    // lixeira remove a linha direto em vez de abrir o descarte oficial.
+    const semIdentidade = !nome || ['mercadoria', 'mercadoria desconhecida', 'novo item'].includes(nome);
+    const isRascunhoManual = String(id).startsWith('inv-') && !itemAlvo.preco && !itemAlvo.categoria;
+
+    if (semIdentidade || isRascunhoManual) {
+      removerLinhaDeItens(id, equipado);
       return;
     }
 
@@ -2915,17 +2935,13 @@ export const FichaTecnicaPage: React.FC = () => {
                           )}
                         </div>
                       </div>
-                      {equipado ? (
-                        <span className="col-span-1" />
-                      ) : (
-                        <button
-                          onClick={() => handleRemoveInventarioItem(it.id)}
-                          className="col-span-1 text-gray-400 hover:text-red-500 opacity-60 hover:opacity-100 flex justify-center transition-opacity"
-                          title="Remover Item"
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      )}
+                      <button
+                        onClick={() => handleRemoveItemDaLinha(it.id, equipado)}
+                        className="col-span-1 text-gray-400 hover:text-red-500 opacity-60 hover:opacity-100 flex justify-center transition-opacity"
+                        title="Remover Item"
+                      >
+                        <Trash2 size={12} />
+                      </button>
                     </div>
                   ))}
                 </div>

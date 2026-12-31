@@ -1094,8 +1094,9 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
         {/* Rodapé de Ações Contextuais: Inventário vs Mercado */}
         {origem === 'inventario' ? (
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pt-3 border-t border-[#3d2a1c]">
-            {/* Botão Descartar (Esquerda / Rubi) */}
-            {!slotEquipado?.startsWith('itens_equipados:') && (
+            {/* Botão Descartar (Esquerda / Rubi). O espaço de Itens Equipados é mochila,
+                então o descarte vale ali; armamento, armadura e montaria pedem desequipar antes. */}
+            {(!slotEquipado || slotEquipado.startsWith('itens_equipados:')) && (
               <GothicButton
                 id="btn-descartar-item-inventario"
                 variant="danger"
