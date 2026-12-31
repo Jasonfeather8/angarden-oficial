@@ -1164,9 +1164,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                         className="flex-1 sm:flex-initial"
                         onClick={handleExecutarConsumir}
                         disabled={loading}
-                        icon={<Sparkles size={13} />}
                       >
-                        {loading ? 'Consumindo...' : 'Consumir / Usar'}
+                        {loading ? 'Consumindo...' : 'Consumir'}
                       </GothicButton>
                     )}
                     {mostrarEquipar && (
