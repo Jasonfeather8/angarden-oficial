@@ -847,7 +847,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
               <GothicButton
                 variant="primary"
                 size="md"
-                width={245}
+                width={215}
+                height={42}
                 className="w-full sm:w-auto"
                 onClick={handleConfirmar}
                 disabled={!podeComprar || loading}
@@ -866,7 +867,7 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                   type="button"
                   onClick={handleAdicionarAoCarrinho}
                   disabled={loading || bloqueadoPorEpico || bloqueadoPorArcano}
-                  className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                  className={`w-[30px] h-[30px] rounded-full flex items-center justify-center shrink-0 transition-all ${
                     loading || bloqueadoPorEpico || bloqueadoPorArcano
                       ? 'opacity-50 cursor-not-allowed'
                       : 'hover:scale-105 hover:brightness-125 cursor-pointer active:scale-95'
@@ -897,7 +898,7 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                           : 'Adicionar item ao carrinho de compras'
                   }
                 >
-                  <ShoppingCart size={15} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
+                  <ShoppingCart size={14} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
                 </button>
               )}
             </div>

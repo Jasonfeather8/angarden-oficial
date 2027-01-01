@@ -6,7 +6,7 @@ import type { MercadoItem } from '../../types';
 
 interface BotaoCompartilharMercadoriaProps {
   item: MercadoItem;
-  /** `detalhes` = 36px no rodapé do modal; `linha` = 28px na linha do catálogo. */
+  /** `detalhes` = 30px no rodapé do modal; `linha` = 28px na linha do catálogo. */
   tamanho?: 'detalhes' | 'linha';
   id?: string;
   className?: string;
@@ -20,8 +20,8 @@ export const BotaoCompartilharMercadoria: React.FC<BotaoCompartilharMercadoriaPr
 }) => {
   const [estado, setEstado] = useState<'idle' | 'copiado' | 'erro'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dimensao = tamanho === 'linha' ? 'w-7 h-7' : 'w-9 h-9';
-  const tamanhoIcone = tamanho === 'linha' ? 13 : 15;
+  const dimensao = tamanho === 'linha' ? 'w-7 h-7' : 'w-[30px] h-[30px]';
+  const tamanhoIcone = tamanho === 'linha' ? 13 : 14;
   const rotulo = estado === 'copiado'
     ? 'Link copiado!'
     : estado === 'erro'
