@@ -2,6 +2,7 @@ import React from 'react';
 import { Lock, Coins, ShoppingCart } from 'lucide-react';
 import { GothicButton } from '../GothicButton';
 import { MolduraDeItem } from '../MolduraDeItem';
+import { BotaoCompartilharMercadoria } from './BotaoCompartilharMercadoria';
 import { LOTE_PROJETEIS } from '../../services/mercadoService';
 import type { MercadoItem } from '../../types';
 
@@ -89,7 +90,7 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
 
         {/* 2. PLACA INTERNA DE MADEIRA NOBRE TEXTURIZADA */}
         <div
-          className="relative flex-1 sm:col-span-8 md:col-span-8 lg:col-span-9 py-1 px-2.5 sm:pr-4 flex items-center overflow-hidden min-w-0"
+          className="relative flex-1 sm:col-span-7 md:col-span-8 lg:col-span-8 py-1 px-2.5 sm:pr-4 flex items-center overflow-hidden min-w-0"
           style={{
             background: 'linear-gradient(180deg, #3a1912 0%, #270f09 50%, #1a0805 100%)',
             backgroundImage: 'linear-gradient(180deg, #3a1912 0%, #220b06 100%), repeating-linear-gradient(0deg, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) 1px, transparent 1px, transparent 4px)',
@@ -202,8 +203,8 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
 
       {/* BOTÕES DE AÇÃO: INFO & COMPRAR (No mobile ficam em barra inferior ergonômica, no sm/md voltam para a grade) */}
       <div className="flex sm:contents items-center justify-between sm:justify-center gap-2 pt-1 sm:pt-0 border-t border-[#3a2c1d]/60 sm:border-0">
-        {/* 3. BOTÃO DE INFORMAÇÃO (i) E CARRINHO DE COMPRAS (adição rápida) */}
-        <div className="sm:col-span-1 flex items-center justify-center gap-1 shrink-0">
+        {/* 3. INFORMAÇÃO (i), CARRINHO DE COMPRAS (adição rápida) E COMPARTILHAR O LINK */}
+        <div className="sm:col-span-2 flex items-center justify-center gap-1 shrink-0">
           <button
             type="button"
             onClick={(e) => {
@@ -276,6 +277,7 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
           >
             <ShoppingCart size={13} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
           </button>
+          <BotaoCompartilharMercadoria id={`btn-compartilhar-${item.id}`} item={item} tamanho="linha" />
         </div>
 
         {/* 4. BOTÃO COMPRAR PADRÃO DO SISTEMA (GothicButton) */}

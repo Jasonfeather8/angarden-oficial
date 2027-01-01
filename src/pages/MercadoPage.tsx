@@ -24,8 +24,9 @@ import { useCompradorDoMercado } from '../components/mercado/useCompradorDoMerca
 import { useModaisDoMercado } from '../components/mercado/useModaisDoMercado';
 import { PainelDoCarrinho } from '../components/mercado/PainelDoCarrinho';
 import { useCarrinhoDoMercado } from '../store/useCarrinhoDoMercado';
-import { quantidadeInicialDeCompra } from '../services/mercadoService';
-import { CABECALHO_POR_SECAO, type SecaoMercado } from '../components/mercado/catalogoMercado';
+import { mercadoService, quantidadeInicialDeCompra } from '../services/mercadoService';
+import { MERCADO_ITEM_PARAM } from '../routes/paths';
+import { CABECALHO_POR_SECAO, secaoDoItem, type SecaoMercado } from '../components/mercado/catalogoMercado';
 
 export const MercadoPage: React.FC = () => {
   // O catálogo global é gerido exclusivamente pelo Administrador.
@@ -44,6 +45,8 @@ export const MercadoPage: React.FC = () => {
   );
   const [secaoAtiva, setSecaoAtiva] = useState<SecaoMercado>(catalogo.secaoMercado);
   const [searchParams, setSearchParams] = useSearchParams();
+  const itemDoLink = searchParams.get(MERCADO_ITEM_PARAM);
+  const [erroDoLink, setErroDoLink] = useState<string | null>(null);
   const modo: ModoDoMercado = searchParams.get('area') === 'trocas' ? 'trocas' : 'catalogo';
   const amigoDoLink = searchParams.get('amigo');
   const propostasPendentes = usePendenciasSociais().propostasRecebidas;
@@ -51,6 +54,11 @@ export const MercadoPage: React.FC = () => {
   const trocarSecao = (secao: SecaoMercado) => {
     setSecaoAtiva(secao);
     catalogo.trocarSecao(secao);
+  };
+  const removerItemDoLink = () => {
+    const proximos = new URLSearchParams(searchParams);
+    proximos.delete(MERCADO_ITEM_PARAM);
+    setSearchParams(proximos, { replace: true });
   };
   const trocarModo = (novo: ModoDoMercado) => {
     const proximos = new URLSearchParams(searchParams);
@@ -89,6 +97,37 @@ export const MercadoPage: React.FC = () => {
 
   // O carrinho vive apenas enquanto a tela do Mercado está montada.
   useEffect(() => () => useCarrinhoDoMercado.getState().limpar(), []);
+
+  useEffect(() => {
+    if (!itemDoLink) return;
+    let ativo = true;
+    const abrirMercadoriaDoLink = async () => {
+      try {
+        const item = await mercadoService.buscarItemPorId(itemDoLink);
+        if (!ativo) return;
+        if (!item) {
+          setErroDoLink('A mercadoria deste link não está mais no Mercado.');
+          return;
+        }
+        setErroDoLink(null);
+        const secao = secaoDoItem(item);
+        if (secao && secao !== catalogo.secaoMercado) trocarSecao(secao);
+        modais.abrirDetalhes(item);
+      } catch (erro) {
+        if (!ativo) return;
+        setErroDoLink(
+          erro instanceof Error ? erro.message : 'Não foi possível abrir a mercadoria compartilhada.'
+        );
+      } finally {
+        if (ativo) removerItemDoLink();
+      }
+    };
+    void abrirMercadoriaDoLink();
+    return () => {
+      ativo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemDoLink]);
 
   return (
     <>
@@ -136,6 +175,16 @@ export const MercadoPage: React.FC = () => {
                 void comprador.carregarListaPersonagens();
                 void comprador.carregarFicha(comprador.personagemId);
               }}
+            />
+          )}
+
+          {erroDoLink && (
+            <ErrorState
+              title={erroDoLink === 'A mercadoria deste link não está mais no Mercado.' ? 'Mercadoria não encontrada' : 'Não foi possível abrir a mercadoria'}
+              description={erroDoLink}
+              className="py-6"
+              onRetry={() => setErroDoLink(null)}
+              retryLabel="Fechar aviso"
             />
           )}
 

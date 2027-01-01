@@ -4,6 +4,7 @@ import { Modal } from './Modal';
 import { GothicButton } from './GothicButton';
 import { ItemIconVisual } from './ItemIconVisual';
 import { AtributosDoItem } from './mercado/AtributosDoItem';
+import { BotaoCompartilharMercadoria } from './mercado/BotaoCompartilharMercadoria';
 import {
   detectarSlotEquipado,
   determinarSlotsEquipamento,
@@ -856,47 +857,50 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
               </GothicButton>
             </div>
 
-            {/* CARRINHO: apenas o ícone, em botão circular, ancorado à direita */}
-            {onAdicionarAoCarrinho && (
-              <button
-                id="btn-adicionar-ao-carrinho"
-                type="button"
-                onClick={handleAdicionarAoCarrinho}
-                disabled={loading || bloqueadoPorEpico || bloqueadoPorArcano}
-                className={`order-1 self-end sm:order-2 sm:self-auto w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                  loading || bloqueadoPorEpico || bloqueadoPorArcano
-                    ? 'opacity-50 cursor-not-allowed'
-                    : 'hover:scale-105 hover:brightness-125 cursor-pointer active:scale-95'
-                }`}
-                style={{
-                  background: noCarrinho
-                    ? 'linear-gradient(180deg, #4a3413 0%, #2a1d0c 50%, #150e05 100%)'
-                    : 'linear-gradient(180deg, #303942 0%, #191f25 50%, #0c0e11 100%)',
-                  border: `1px solid ${noCarrinho ? '#c5a059' : '#4a5866'}`,
-                  boxShadow: 'inset 0 1.5px 2px rgba(0,0,0,0.95), 0 1px 2px rgba(0,0,0,0.6)',
-                }}
-                title={
-                  bloqueadoPorEpico
-                    ? 'Arsenal Épico Restrito'
-                    : bloqueadoPorArcano
-                      ? 'Mercado Arcano Restrito'
-                      : noCarrinho
-                        ? 'Este item já está no carrinho — clique para atualizar a quantidade'
-                        : 'Adicionar este item ao carrinho de compras'
-                }
-                aria-label={
-                  bloqueadoPorEpico
-                    ? 'Arsenal Épico Restrito'
-                    : bloqueadoPorArcano
-                      ? 'Mercado Arcano Restrito'
-                      : noCarrinho
-                        ? 'Item já está no carrinho de compras'
-                        : 'Adicionar item ao carrinho de compras'
-                }
-              >
-                <ShoppingCart size={17} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
-              </button>
-            )}
+            {/* COMPARTILHAR E CARRINHO: ações circulares ancoradas à direita */}
+            <div className="order-1 flex items-center gap-2 self-end sm:order-2 sm:self-auto">
+              <BotaoCompartilharMercadoria id="btn-compartilhar-item-aberto" item={item} tamanho="detalhes" />
+              {onAdicionarAoCarrinho && (
+                <button
+                  id="btn-adicionar-ao-carrinho"
+                  type="button"
+                  onClick={handleAdicionarAoCarrinho}
+                  disabled={loading || bloqueadoPorEpico || bloqueadoPorArcano}
+                  className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                    loading || bloqueadoPorEpico || bloqueadoPorArcano
+                      ? 'opacity-50 cursor-not-allowed'
+                      : 'hover:scale-105 hover:brightness-125 cursor-pointer active:scale-95'
+                  }`}
+                  style={{
+                    background: noCarrinho
+                      ? 'linear-gradient(180deg, #4a3413 0%, #2a1d0c 50%, #150e05 100%)'
+                      : 'linear-gradient(180deg, #303942 0%, #191f25 50%, #0c0e11 100%)',
+                    border: `1px solid ${noCarrinho ? '#c5a059' : '#4a5866'}`,
+                    boxShadow: 'inset 0 1.5px 2px rgba(0,0,0,0.95), 0 1px 2px rgba(0,0,0,0.6)',
+                  }}
+                  title={
+                    bloqueadoPorEpico
+                      ? 'Arsenal Épico Restrito'
+                      : bloqueadoPorArcano
+                        ? 'Mercado Arcano Restrito'
+                        : noCarrinho
+                          ? 'Este item já está no carrinho — clique para atualizar a quantidade'
+                          : 'Adicionar este item ao carrinho de compras'
+                  }
+                  aria-label={
+                    bloqueadoPorEpico
+                      ? 'Arsenal Épico Restrito'
+                      : bloqueadoPorArcano
+                        ? 'Mercado Arcano Restrito'
+                        : noCarrinho
+                          ? 'Item já está no carrinho de compras'
+                          : 'Adicionar item ao carrinho de compras'
+                  }
+                >
+                  <ShoppingCart size={15} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
+                </button>
+              )}
+            </div>
           </div>
         )}
 

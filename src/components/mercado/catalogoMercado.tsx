@@ -18,7 +18,7 @@ import {
   TreePine,
   Utensils,
 } from 'lucide-react';
-import type { CategoriaMercado } from '../../types';
+import type { CategoriaMercado, MercadoItem } from '../../types';
 
 /** Seção principal do mercado exibida nas grandes abas. */
 export type SecaoMercado = 'arsenal' | 'comum' | 'epico' | 'arcano';
@@ -480,6 +480,15 @@ export const TAB_TODOS_POR_SECAO: Record<SecaoMercado, { id: typeof ID_TODOS; la
 
 export const categoriasDaSecao = (secao: SecaoMercado): CategoriaMercado[] =>
   secao === 'epico' ? ['arsenal_epico'] : TABS_POR_SECAO[secao].map((tab) => tab.id);
+
+/** Seção do catálogo a que uma mercadoria pertence (usada pelo link compartilhado). */
+export function secaoDoItem(item: MercadoItem): SecaoMercado | null {
+  if (item.is_epico || item.categoria === 'arsenal_epico' || item.categoria.startsWith('epico_')) return 'epico';
+  if (categoriasDaSecao('arcano').includes(item.categoria)) return 'arcano';
+  if (categoriasDaSecao('comum').includes(item.categoria)) return 'comum';
+  if (categoriasDaSecao('arsenal').includes(item.categoria)) return 'arsenal';
+  return null;
+}
 
 export const ROTULO_CURTO_POR_SECAO: Record<SecaoMercado, string> = {
   arsenal: 'Arsenal',

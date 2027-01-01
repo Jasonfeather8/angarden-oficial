@@ -43,6 +43,13 @@ export const conviteCronicaPath = (token: string): string =>
 export const conviteAmizadePath = (token: string): string =>
   `/convites/amizade/${encodeURIComponent(token)}`;
 
+/** Parâmetro de URL que abre uma mercadoria compartilhada do Mercado. */
+export const MERCADO_ITEM_PARAM = 'item';
+
+/** URL dedicada de uma mercadoria do Mercado (link compartilhável). */
+export const mercadoItemPath = (itemId: string): string =>
+  `${ROUTES.mercado}?${MERCADO_ITEM_PARAM}=${encodeURIComponent(itemId)}`;
+
 export const isCronicaRoute = (pathname: string): boolean => pathname.startsWith('/cronicas/');
 
 /** O menu "Personagens" permanece ativo enquanto uma ficha estiver aberta. */

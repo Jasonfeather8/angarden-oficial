@@ -124,6 +124,15 @@ export async function contarItens(): Promise<number> {
   return count ?? 0;
 }
 
+/** Leitura pontual da mercadoria de um link compartilhado. */
+export async function buscarItemPorId(id: string): Promise<MercadoItem | null> {
+  const { data, error } = await withTimeout(
+    Promise.resolve(supabase.from('market_items').select(COLUNAS_LISTAGEM).eq('id', id).maybeSingle())
+  );
+  if (error) throw new Error('Não foi possível abrir a mercadoria compartilhada: ' + error.message);
+  return data ? fromRow(data as unknown as MarketRow) : null;
+}
+
 export async function listarNovidades(limite = 6): Promise<NovidadeMercado[]> {
   const { data, error } = await supabase
     .from('market_items')
@@ -376,6 +385,7 @@ export interface ResultadoCompraEmLote {
 export const mercadoService = {
   listarItens,
   buscarItens,
+  buscarItemPorId,
   listarNovidades,
   contarItens,
   getItensPorCategoria,
