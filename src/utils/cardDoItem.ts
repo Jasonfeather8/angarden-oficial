@@ -12,17 +12,20 @@ export interface ArteDoCard {
 
 /** Card de vitrine: retrato curto, medida boa para imprimir e compartilhar. */
 export const CARD_LARGURA = 1000;
-export const CARD_ALTURA = 1120;
+export const CARD_ALTURA = 1150;
 
-/** Moldura: afastamento das bordas e chanfro dos cantos. */
-const MOLDURA_MARGEM = 34;
-const MOLDURA_CORTE = 26;
-/** Janela da arte: quadrado centralizado acima da faixa do nome. */
-const ARTE_LADO = 700;
-const ARTE_TOPO = 132;
-/** Faixa do nome: onde a primeira linha começa e a largura máxima do texto. */
-const NOME_TOPO = ARTE_TOPO + ARTE_LADO + 68;
-const NOME_LARGURA = 720;
+/** Moldura: afastamento das bordas e filete interno paralelo. */
+const MOLDURA_MARGEM = 28;
+const MOLDURA_FILETE = MOLDURA_MARGEM + 12;
+/** Respiro entre a moldura e o conteúdo, e entre a arte e a placa do nome. */
+const FOLGA_INTERNA = 22;
+const GAP_ARTE_NOME = 46;
+/** Arte quadrada, limitada pela largura; a altura cede o que o nome precisar. */
+const ARTE_LADO_MAX = 800;
+/** Placa do nome: folga vertical, largura máxima e espaço dos losangos das pontas. */
+const PLACA_PADDING_Y = 22;
+const PLACA_LARGURA_MAX = 760;
+const PLACA_VAO = 120;
 
 const FONTE_TITULO = 'Cinzel, serif';
 const FONTE_TEXTO = 'EB Garamond, serif';
@@ -113,26 +116,6 @@ const caminhoArredondado = (
   ctx.closePath();
 };
 
-const caminhoChanfrado = (
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  largura: number,
-  altura: number,
-  corte: number
-) => {
-  ctx.beginPath();
-  ctx.moveTo(x + corte, y);
-  ctx.lineTo(x + largura - corte, y);
-  ctx.lineTo(x + largura, y + corte);
-  ctx.lineTo(x + largura, y + altura - corte);
-  ctx.lineTo(x + largura - corte, y + altura);
-  ctx.lineTo(x + corte, y + altura);
-  ctx.lineTo(x, y + altura - corte);
-  ctx.lineTo(x, y + corte);
-  ctx.closePath();
-};
-
 const caminhoLosango = (ctx: CanvasRenderingContext2D, cx: number, cy: number, raio: number) => {
   ctx.beginPath();
   ctx.moveTo(cx, cy - raio);
@@ -196,175 +179,168 @@ const quebrarLinhas = (
   return linhas.length ? linhas : [''];
 };
 
+interface NomeAjustado {
+  tamanho: number;
+  espaco: number;
+  linhas: string[];
+  /** Altura que a placa vai ocupar, já com a folga de cima e de baixo. */
+  altura: number;
+}
+
 /**
- * Nome em uma linha sempre que possível: o corpo cai até caber e, só quando o
- * nome é longo demais, ele se divide em duas linhas.
+ * Nome em uma linha enquanto ele couber em corpo legível; nomes longos descem
+ * para duas linhas em vez de encolher até sumir.
  */
-const ajustarNome = (ctx: CanvasRenderingContext2D, nome: string, larguraMaxima: number) => {
-  const espaco = 7;
+const ajustarNome = (ctx: CanvasRenderingContext2D, nome: string, larguraMaxima: number): NomeAjustado => {
+  const espaco = 6;
   const maiusculo = nome.toUpperCase();
-  for (let tamanho = 46; tamanho >= 24; tamanho -= 2) {
+  const montar = (tamanho: number, linhas: string[]): NomeAjustado => ({
+    tamanho,
+    espaco,
+    linhas,
+    altura: linhas.length * tamanho * 1.32 + PLACA_PADDING_Y * 2,
+  });
+
+  for (let tamanho = 52; tamanho >= 34; tamanho -= 2) {
     ctx.font = `700 ${tamanho}px ${FONTE_TITULO}`;
-    if (medirEspacado(ctx, maiusculo, espaco) <= larguraMaxima) return { tamanho, espaco, linhas: [maiusculo] };
+    if (medirEspacado(ctx, maiusculo, espaco) <= larguraMaxima) return montar(tamanho, [maiusculo]);
   }
-  for (let tamanho = 34; tamanho >= 22; tamanho -= 2) {
+  for (let tamanho = 40; tamanho >= 22; tamanho -= 2) {
     ctx.font = `700 ${tamanho}px ${FONTE_TITULO}`;
     const linhas = quebrarLinhas(ctx, maiusculo, larguraMaxima, espaco);
-    if (linhas.length <= 2) return { tamanho, espaco, linhas };
+    if (linhas.length <= 2) return montar(tamanho, linhas);
   }
   ctx.font = `700 22px ${FONTE_TITULO}`;
-  return { tamanho: 22, espaco, linhas: quebrarLinhas(ctx, maiusculo, larguraMaxima, espaco).slice(0, 2) };
+  return montar(22, quebrarLinhas(ctx, maiusculo, larguraMaxima, espaco).slice(0, 2));
 };
 
-const desenharFundo = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, largura: number, altura: number) => {
-  const gradiente = ctx.createLinearGradient(0, 0, largura * 0.4, altura);
+const desenharFundo = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, centroArteY: number) => {
+  const gradiente = ctx.createLinearGradient(0, 0, CARD_LARGURA * 0.4, CARD_ALTURA);
   gradiente.addColorStop(0, paleta.fundoAlto);
   gradiente.addColorStop(0.55, paleta.fundoBaixo);
   gradiente.addColorStop(1, '#05070a');
   ctx.fillStyle = gradiente;
-  ctx.fillRect(0, 0, largura, altura);
+  ctx.fillRect(0, 0, CARD_LARGURA, CARD_ALTURA);
 
   // Metal escovado: hairlines horizontais, como as placas do catálogo.
   ctx.save();
   ctx.globalAlpha = 0.1;
   ctx.strokeStyle = '#000000';
   ctx.lineWidth = 1;
-  for (let y = 0; y < altura; y += 6) {
+  for (let y = 0; y < CARD_ALTURA; y += 6) {
     ctx.beginPath();
     ctx.moveTo(0, y + 0.5);
-    ctx.lineTo(largura, y + 0.5);
+    ctx.lineTo(CARD_LARGURA, y + 0.5);
     ctx.stroke();
   }
   ctx.restore();
 
-  const centroY = ARTE_TOPO + ARTE_LADO / 2;
-  const luz = ctx.createRadialGradient(largura / 2, centroY, 0, largura / 2, centroY, largura * 0.95);
+  const luz = ctx.createRadialGradient(
+    CARD_LARGURA / 2,
+    centroArteY,
+    0,
+    CARD_LARGURA / 2,
+    centroArteY,
+    CARD_LARGURA * 0.95
+  );
   luz.addColorStop(0, paleta.halo);
   luz.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = luz;
-  ctx.fillRect(0, 0, largura, altura);
+  ctx.fillRect(0, 0, CARD_LARGURA, CARD_ALTURA);
 
   if (paleta.haloSecundario) {
     const luzSecundaria = ctx.createRadialGradient(
-      largura * 0.86,
-      altura * 0.76,
+      CARD_LARGURA * 0.86,
+      CARD_ALTURA * 0.76,
       0,
-      largura * 0.86,
-      altura * 0.76,
-      largura * 0.6
+      CARD_LARGURA * 0.86,
+      CARD_ALTURA * 0.76,
+      CARD_LARGURA * 0.6
     );
     luzSecundaria.addColorStop(0, paleta.haloSecundario);
     luzSecundaria.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = luzSecundaria;
-    ctx.fillRect(0, 0, largura, altura);
+    ctx.fillRect(0, 0, CARD_LARGURA, CARD_ALTURA);
   }
 
   // Vinheta: fecha as bordas e concentra o olhar no centro.
   const vinheta = ctx.createRadialGradient(
-    largura / 2,
-    altura / 2,
-    Math.min(largura, altura) * 0.3,
-    largura / 2,
-    altura / 2,
-    Math.max(largura, altura) * 0.72
+    CARD_LARGURA / 2,
+    CARD_ALTURA / 2,
+    Math.min(CARD_LARGURA, CARD_ALTURA) * 0.3,
+    CARD_LARGURA / 2,
+    CARD_ALTURA / 2,
+    Math.max(CARD_LARGURA, CARD_ALTURA) * 0.72
   );
   vinheta.addColorStop(0, 'rgba(0, 0, 0, 0)');
   vinheta.addColorStop(1, 'rgba(0, 0, 0, 0.72)');
   ctx.fillStyle = vinheta;
-  ctx.fillRect(0, 0, largura, altura);
+  ctx.fillRect(0, 0, CARD_LARGURA, CARD_ALTURA);
 };
 
-const gradienteDoMetal = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, largura: number, altura: number) => {
-  const gradiente = ctx.createLinearGradient(0, 0, largura, altura);
+/** Brilho do metal: a luz corre pelas diagonais da moldura. */
+const gradienteDoMetal = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem) => {
+  const gradiente = ctx.createLinearGradient(0, 0, CARD_LARGURA, CARD_ALTURA);
   gradiente.addColorStop(0, paleta.metalClaro);
-  gradiente.addColorStop(0.24, paleta.metalMedio);
+  gradiente.addColorStop(0.26, paleta.metalMedio);
   gradiente.addColorStop(0.5, paleta.metalEscuro);
-  gradiente.addColorStop(0.76, paleta.metalMedio);
+  gradiente.addColorStop(0.74, paleta.metalMedio);
   gradiente.addColorStop(1, paleta.metalClaro);
   return gradiente;
 };
 
-/** Filete com losango ao centro: o ornamento que separa a arte do nome. */
-const desenharFilete = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, centroX: number, y: number, largura: number) => {
-  const metade = largura / 2;
-  const vao = 26;
+const desenharCantoneira = (
+  ctx: CanvasRenderingContext2D,
+  paleta: PaletaDoItem,
+  x: number,
+  y: number,
+  direcaoX: number,
+  direcaoY: number
+) => {
+  const braco = 54;
   ctx.save();
-  ctx.strokeStyle = paleta.filete;
-  ctx.lineWidth = 1.4;
-  ctx.globalAlpha = 0.75;
+  ctx.strokeStyle = paleta.acento;
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.moveTo(centroX - metade, y);
-  ctx.lineTo(centroX - vao, y);
-  ctx.moveTo(centroX + vao, y);
-  ctx.lineTo(centroX + metade, y);
+  ctx.moveTo(x + direcaoX * braco, y);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x, y + direcaoY * braco);
   ctx.stroke();
-  ctx.restore();
-  desenharLosango(ctx, centroX, y, 6.5, paleta.acento);
-  ctx.save();
-  ctx.globalAlpha = 0.7;
-  desenharLosango(ctx, centroX - vao, y, 3.2, paleta.filete);
-  desenharLosango(ctx, centroX + vao, y, 3.2, paleta.filete);
+  desenharLosango(ctx, x + direcaoX * 22, y + direcaoY * 22, 7, paleta.acento);
   ctx.restore();
 };
 
-/** Moldura fina, chanfrada, com gema nos cantos — o quadro do card. */
-const desenharMoldura = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, largura: number, altura: number) => {
+/** Moldura metálica do card: metal, filete, cantoneiras e gemas no meio de cada lado. */
+const desenharMoldura = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem) => {
   const m = MOLDURA_MARGEM;
-  const corte = MOLDURA_CORTE;
-  const metal = gradienteDoMetal(ctx, paleta, largura, altura);
+  const f = MOLDURA_FILETE;
+  const largura = CARD_LARGURA;
+  const altura = CARD_ALTURA;
 
   ctx.save();
-  // Sombra de contato e halo: a moldura se descola do fundo.
-  ctx.globalAlpha = 0.3;
-  ctx.strokeStyle = paleta.acento;
-  ctx.lineWidth = 12;
-  caminhoChanfrado(ctx, m, m, largura - 2 * m, altura - 2 * m, corte);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
-  ctx.lineWidth = 7;
-  caminhoChanfrado(ctx, m, m, largura - 2 * m, altura - 2 * m, corte);
-  ctx.stroke();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+  ctx.lineWidth = 9;
+  ctx.strokeRect(m - 4.5, m - 4.5, largura - 2 * (m - 4.5), altura - 2 * (m - 4.5));
 
-  // Filete de metal
-  ctx.strokeStyle = metal;
-  ctx.lineWidth = 3.2;
-  caminhoChanfrado(ctx, m, m, largura - 2 * m, altura - 2 * m, corte);
-  ctx.stroke();
-  ctx.restore();
+  ctx.strokeStyle = gradienteDoMetal(ctx, paleta);
+  ctx.lineWidth = 5;
+  ctx.strokeRect(m, m, largura - 2 * m, altura - 2 * m);
 
-  // Linha interna delicada, paralela ao metal
-  const mi = m + 17;
-  ctx.save();
-  ctx.globalAlpha = 0.45;
+  ctx.globalAlpha = 0.9;
   ctx.strokeStyle = paleta.filete;
-  ctx.lineWidth = 1.1;
-  caminhoChanfrado(ctx, mi, mi, largura - 2 * mi, altura - 2 * mi, Math.max(6, corte - 9));
-  ctx.stroke();
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(f, f, largura - 2 * f, altura - 2 * f);
   ctx.restore();
 
-  // Gemas sobre o chanfro dos quatro cantos
-  const cantos: [number, number][] = [
-    [m + corte / 2, m + corte / 2],
-    [largura - m - corte / 2, m + corte / 2],
-    [m + corte / 2, altura - m - corte / 2],
-    [largura - m - corte / 2, altura - m - corte / 2],
-  ];
-  cantos.forEach(([cx, cy]) => {
-    caminhoLosango(ctx, cx, cy, 9);
-    ctx.fillStyle = 'rgba(4, 6, 9, 0.9)';
-    ctx.fill();
-    caminhoLosango(ctx, cx, cy, 7.6);
-    ctx.strokeStyle = metal;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    ctx.save();
-    ctx.fillStyle = paleta.acento;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  });
+  desenharCantoneira(ctx, paleta, f, f, 1, 1);
+  desenharCantoneira(ctx, paleta, largura - f, f, -1, 1);
+  desenharCantoneira(ctx, paleta, f, altura - f, 1, -1);
+  desenharCantoneira(ctx, paleta, largura - f, altura - f, -1, -1);
+
+  desenharLosango(ctx, largura / 2, f, 8, paleta.acento);
+  desenharLosango(ctx, largura / 2, altura - f, 8, paleta.acento);
+  desenharLosango(ctx, f, altura / 2, 8, paleta.acento);
+  desenharLosango(ctx, largura - f, altura / 2, 8, paleta.acento);
 };
 
 const desenharRuna = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, cx: number, cy: number, lado: number) => {
@@ -379,6 +355,7 @@ const desenharRuna = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, cx: n
   ctx.restore();
 };
 
+/** Ranhura da arte: chapa afundada, cantoneiras discretas e a figura no centro. */
 const desenharPalcoDaArte = (
   ctx: CanvasRenderingContext2D,
   paleta: PaletaDoItem,
@@ -391,13 +368,6 @@ const desenharPalcoDaArte = (
   const cx = x + lado / 2;
   const cy = y + lado / 2;
 
-  const luz = ctx.createRadialGradient(cx, cy, 0, cx, cy, lado * 0.9);
-  luz.addColorStop(0, paleta.halo);
-  luz.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = luz;
-  ctx.fillRect(x - lado * 0.4, y - lado * 0.4, lado * 1.8, lado * 1.8);
-
-  // Chapa afundada que recebe a arte
   const chapa = ctx.createLinearGradient(x, y, x + lado, y + lado);
   chapa.addColorStop(0, '#39434e');
   chapa.addColorStop(0.55, '#1e252c');
@@ -468,7 +438,6 @@ const desenharPalcoDaArte = (
   ctx.restore();
   ctx.restore();
 
-  // Cantoneiras discretas sobre a arte
   const braco = 22;
   ctx.save();
   ctx.globalAlpha = 0.7;
@@ -493,34 +462,55 @@ const desenharPalcoDaArte = (
   return usouArte;
 };
 
-/** Nome do item entre dois filetes: discreto, sem placa pesada por cima. */
-const desenharNome = (
+/** Placa do nome: discreta, com filete fino e uma gema em cada ponta. */
+const desenharPlacaDoNome = (
   ctx: CanvasRenderingContext2D,
   paleta: PaletaDoItem,
-  nome: string,
+  medida: NomeAjustado,
   centroX: number,
   topoY: number,
   larguraMaxima: number
 ) => {
-  const { tamanho, espaco, linhas } = ajustarNome(ctx, nome, larguraMaxima);
-  const alturaLinha = tamanho * 1.34;
-  const altura = linhas.length * alturaLinha;
-
-  desenharFilete(ctx, paleta, centroX, topoY - 32, 440);
+  const { tamanho, espaco, linhas, altura } = medida;
+  const alturaLinha = tamanho * 1.32;
+  const larguraTexto = Math.max(...linhas.map((linha) => medirEspacado(ctx, linha, espaco)));
+  const largura = Math.min(larguraMaxima, Math.max(larguraTexto + PLACA_VAO, 340));
+  const x = centroX - largura / 2;
 
   ctx.save();
+  ctx.globalAlpha = 0.88;
+  caminhoArredondado(ctx, x, topoY, largura, altura, 7);
+  ctx.fillStyle = paleta.placaFundo;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  caminhoArredondado(ctx, x, topoY, largura, altura, 7);
+  ctx.strokeStyle = paleta.placaBorda;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.globalAlpha = 0.35;
+  caminhoArredondado(ctx, x + 6, topoY + 6, largura - 12, altura - 12, 4);
+  ctx.strokeStyle = paleta.filete;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+
+  desenharLosango(ctx, x + 16, topoY + altura / 2, 6, paleta.acento);
+  desenharLosango(ctx, x + largura - 16, topoY + altura / 2, 6, paleta.acento);
+
+  ctx.save();
+  ctx.font = `700 ${tamanho}px ${FONTE_TITULO}`;
   ctx.fillStyle = paleta.titulo;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetY = 3;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
   linhas.forEach((linha, indice) => {
-    desenharEspacado(ctx, linha, centroX, topoY + alturaLinha * (indice + 0.5), espaco);
+    desenharEspacado(ctx, linha, centroX, topoY + PLACA_PADDING_Y + alturaLinha * (indice + 0.5), espaco);
   });
   ctx.restore();
-
-  desenharFilete(ctx, paleta, centroX, topoY + altura + 32, 280);
 };
 
 const nomeDoArquivo = (nome: string) => {
@@ -537,10 +527,10 @@ const liberar = (...carregadas: (ImagemCarregada | null)[]) => {
 };
 
 /**
- * Desenha o card inteiro — moldura, arte e nome — na tela que será exibida.
- * É essa mesma tela que a exportação baixa, então o arquivo sai igual ao card.
- * Devolve `false` quando o item não trouxe arte legível e o símbolo do sistema
- * entrou no lugar dela.
+ * Desenha o card inteiro — moldura metálica, arte e nome — na tela que será
+ * exibida. É essa mesma tela que a exportação baixa, então o arquivo sai igual
+ * ao card. Devolve `false` quando o item não trouxe arte legível e o símbolo do
+ * sistema entrou no lugar dela.
  */
 export async function desenharCardDoItem(tela: HTMLCanvasElement, arte: ArteDoCard): Promise<boolean> {
   await aguardarFontes();
@@ -550,20 +540,29 @@ export async function desenharCardDoItem(tela: HTMLCanvasElement, arte: ArteDoCa
   const [foto, icone] = await Promise.all([carregarImagem(arte.imagemUrl), carregarIcone(arte.svgDoIcone)]);
 
   try {
-    const { paleta } = arte;
-    desenharFundo(ctx, paleta, CARD_LARGURA, CARD_ALTURA);
-    desenharMoldura(ctx, paleta, CARD_LARGURA, CARD_ALTURA);
-    const xArte = (CARD_LARGURA - ARTE_LADO) / 2;
+    const { paleta, nome } = arte;
+    // O nome é medido primeiro: a altura da placa decide o tamanho da arte, para
+    // o card ficar sempre equilibrado, com folgas iguais em cima e embaixo.
+    const medida = ajustarNome(ctx, nome, PLACA_LARGURA_MAX - PLACA_VAO);
+    const disponivel =
+      CARD_ALTURA - 2 * (MOLDURA_MARGEM + FOLGA_INTERNA) - GAP_ARTE_NOME - medida.altura;
+    const ladoArte = Math.max(320, Math.min(ARTE_LADO_MAX, disponivel));
+    const bloco = ladoArte + GAP_ARTE_NOME + medida.altura;
+    const xArte = (CARD_LARGURA - ladoArte) / 2;
+    const yArte = MOLDURA_MARGEM + FOLGA_INTERNA + (CARD_ALTURA - 2 * (MOLDURA_MARGEM + FOLGA_INTERNA) - bloco) / 2;
+
+    desenharFundo(ctx, paleta, yArte + ladoArte / 2);
+    desenharMoldura(ctx, paleta);
     const usouArte = desenharPalcoDaArte(
       ctx,
       paleta,
       foto?.imagem ?? null,
       icone?.imagem ?? null,
       xArte,
-      ARTE_TOPO,
-      ARTE_LADO
+      yArte,
+      ladoArte
     );
-    desenharNome(ctx, paleta, arte.nome, CARD_LARGURA / 2, NOME_TOPO, NOME_LARGURA);
+    desenharPlacaDoNome(ctx, paleta, medida, CARD_LARGURA / 2, yArte + ladoArte + GAP_ARTE_NOME, PLACA_LARGURA_MAX);
     return usouArte;
   } finally {
     liberar(foto, icone);

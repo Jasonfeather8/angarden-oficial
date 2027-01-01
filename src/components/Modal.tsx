@@ -13,8 +13,6 @@ export interface ModalProps {
   maxWidth?: string; // e.g. 'max-w-[550px]', 'max-w-[800px]'
   width?: string;
   showCloseButton?: boolean;
-  /** Oculta a faixa de título: o conteúdo ocupa o topo e o fechar vira um botão flutuante. */
-  showHeader?: boolean;
   zIndex?: string;
 }
 
@@ -34,7 +32,6 @@ export const Modal: React.FC<ModalProps> = ({
   children,
   maxWidth = 'max-w-[550px]',
   showCloseButton = true,
-  showHeader = true,
   zIndex = 'z-50',
 }) => {
   const fecharAtual = useRef(onClose);
@@ -86,24 +83,7 @@ export const Modal: React.FC<ModalProps> = ({
           {/* Bordas duplas internas laterais e inferiores */}
           <div className={molduraAcento}></div>
 
-          {/* Botão de Fechar Flutuante (modais sem faixa de título) */}
-          {!showHeader && showCloseButton && (
-            <button
-              id="btn-close-modal"
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onClose();
-              }}
-              className="absolute right-1 top-1 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-[#5a4225]/70 bg-black/70 text-[#a88d61] transition-all hover:border-[#8c6b41] hover:text-[#e6ddc5] cursor-pointer"
-              title="Fechar"
-            >
-              <X size={16} />
-            </button>
-          )}
-
           {/* Cabeçalho do Modal */}
-          {showHeader && (
           <div className="border-b border-[#3a2c1d] pb-2 pt-2.5 sm:pb-2.5 sm:pt-3.5 px-3 sm:px-5 relative flex items-center justify-between z-10 bg-black/50">
             {/* Decoração superior esquerda (seta apontando para baixo/direita) */}
             <div className="absolute top-0 left-[-2px] w-0 h-0 border-t-[8px] border-t-[#3a2c1d] border-r-[8px] border-r-transparent"></div>
@@ -158,7 +138,6 @@ export const Modal: React.FC<ModalProps> = ({
             {/* Decoração superior direita (seta apontando para baixo/esquerda) */}
             <div className="absolute top-0 right-[-2px] w-0 h-0 border-t-[8px] border-t-[#3a2c1d] border-l-[8px] border-l-transparent"></div>
           </div>
-          )}
 
           {/* Conteúdo Interno com scroll customizado */}
           <div className="px-3 py-3 sm:px-6 sm:py-5 space-y-4 text-[13px] sm:text-[14px] leading-relaxed relative flex-1 z-10 bg-black/25 max-h-[85vh] sm:max-h-[80vh] overflow-y-auto custom-scrollbar font-serif text-[#dcd1ba]">
