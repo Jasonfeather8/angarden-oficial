@@ -34,8 +34,10 @@ export interface PaletaDoItem {
   medalhaoFundo: string;
   medalhaoBorda: string;
   medalhaoTexto: string;
-  /** Ornamento de fundo do palco. */
-  particulas: 'estrelas' | 'raios' | 'nenhuma';
+  /** Metal da moldura gótica: brilho, corpo e sombra do chanfro. */
+  metalClaro: string;
+  metalMedio: string;
+  metalEscuro: string;
 }
 
 export const PALETA_DO_ITEM: Record<TemaDoItem, PaletaDoItem> = {
@@ -56,7 +58,9 @@ export const PALETA_DO_ITEM: Record<TemaDoItem, PaletaDoItem> = {
     medalhaoFundo: '#3a4652',
     medalhaoBorda: '#c5a059',
     medalhaoTexto: '#fde68a',
-    particulas: 'nenhuma',
+    metalClaro: '#a9bccd',
+    metalMedio: '#556676',
+    metalEscuro: '#1d252c',
   },
   epico: {
     rotuloNivel: 'Nível Épico',
@@ -75,7 +79,9 @@ export const PALETA_DO_ITEM: Record<TemaDoItem, PaletaDoItem> = {
     medalhaoFundo: '#4a3413',
     medalhaoBorda: '#fbbf24',
     medalhaoTexto: '#fff4d6',
-    particulas: 'raios',
+    metalClaro: '#fde68a',
+    metalMedio: '#b45309',
+    metalEscuro: '#4a2c07',
   },
   arcano: {
     rotuloNivel: 'Artefato Arcano',
@@ -95,7 +101,9 @@ export const PALETA_DO_ITEM: Record<TemaDoItem, PaletaDoItem> = {
     medalhaoFundo: '#2e1065',
     medalhaoBorda: '#c084fc',
     medalhaoTexto: '#e9d5ff',
-    particulas: 'estrelas',
+    metalClaro: '#dcc9ff',
+    metalMedio: '#7c4fd1',
+    metalEscuro: '#241046',
   },
 };
 
