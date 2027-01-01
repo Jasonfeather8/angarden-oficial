@@ -104,8 +104,8 @@ export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
           className="w-full sm:w-[150px] shrink-0 h-10"
           title="Abrir o estoque do Mercado do seu cliente"
           aria-label="Abrir o estoque do Mercado do seu cliente"
+          icon={<Boxes size={14} className="text-[#d4af37]" aria-hidden="true" />}
         >
-          <Boxes size={14} className="mr-1 text-[#d4af37]" aria-hidden="true" />
           Estoque
         </GothicButton>
       </div>
@@ -122,8 +122,8 @@ export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
           width={150}
           height={40}
           className="w-full sm:w-[150px] shrink-0 h-10"
+          icon={<Hammer size={14} className="text-[#d4af37]" />}
         >
-          <Hammer size={14} className="mr-1 text-[#d4af37]" />
           Criar Mercadoria
         </GothicButton>
       </div>
