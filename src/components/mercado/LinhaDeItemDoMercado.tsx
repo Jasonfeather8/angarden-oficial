@@ -1,9 +1,8 @@
 import React from 'react';
-import { Lock, Coins, PackageX, ShoppingCart } from 'lucide-react';
+import { Lock, Coins, PackageX } from 'lucide-react';
 import { GothicButton } from '../GothicButton';
 import { MolduraDeItem } from '../MolduraDeItem';
-import { BotaoCompartilharMercadoria } from './BotaoCompartilharMercadoria';
-import { estaEsgotado, LOTE_PROJETEIS, maximoDeCompra } from '../../services/mercadoService';
+import { estaEsgotado, LOTE_PROJETEIS } from '../../services/mercadoService';
 import type { MercadoItem } from '../../types';
 
 interface LinhaDeItemDoMercadoProps {
@@ -11,18 +10,16 @@ interface LinhaDeItemDoMercadoProps {
   rotuloCategoria?: string;
   temPermissaoEpica: boolean;
   temPermissaoArcano: boolean;
-  /** O item já está marcado no carrinho de compras. */
-  noCarrinho: boolean;
   onAbrirDetalhes: (item: MercadoItem) => void;
   /** Abre a vitrine somente leitura do item (botão de informação). */
   onAbrirInfo: (item: MercadoItem) => void;
-  onAdicionarAoCarrinho: (item: MercadoItem) => void;
   onPreloadDetalhes: () => void;
 }
 
 /**
  * Linha metálica do catálogo: moldura ornamental do ícone, placa de madeira com
- * nome/preço/propriedades/peso e as ações de informação e compra.
+ * nome/preço/propriedades/peso e o botão de informação. Comprar, compartilhar e
+ * adicionar ao carrinho vivem no modal de detalhes, para não poluir a listagem.
  * O bloqueio por permissão é derivado do próprio item.
  */
 export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
@@ -30,10 +27,8 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
   rotuloCategoria,
   temPermissaoEpica,
   temPermissaoArcano,
-  noCarrinho,
   onAbrirDetalhes,
   onAbrirInfo,
-  onAdicionarAoCarrinho,
   onPreloadDetalhes,
 }) => {
   const bloqueadoEpico = item.is_epico && !temPermissaoEpica;
@@ -42,11 +37,8 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
   const bloqueadoArcano = item.categoria?.startsWith('arcano_') && !temPermissaoArcano;
   const bloqueado = bloqueadoEpico || bloqueadoArcano;
   const esgotado = !bloqueado && estaEsgotado(item);
-  const maximo = maximoDeCompra(item);
   const rotuloBloqueio = bloqueadoEpico ? 'Arsenal Épico Restrito' : 'Mercado Arcano Restrito';
   const rotuloEsgotado = 'Mercadoria esgotada para este cliente';
-  const mostrarEstoque = !bloqueado && maximo !== null && !esgotado;
-  const estoqueVisivel = ehProjetil && maximo !== null ? `${maximo / LOTE_PROJETEIS} ${maximo / LOTE_PROJETEIS === 1 ? 'dúzia' : 'dúzias'} em estoque` : `${maximo} em estoque`;
 
   return (
     <div
@@ -100,7 +92,7 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
 
         {/* 2. PLACA INTERNA DE MADEIRA NOBRE TEXTURIZADA */}
         <div
-          className="relative flex-1 sm:col-span-7 md:col-span-8 lg:col-span-8 py-1 px-2.5 sm:pr-4 flex items-center overflow-hidden min-w-0"
+          className="relative flex-1 sm:col-span-7 md:col-span-8 lg:col-span-9 py-1 px-2.5 sm:pr-4 flex items-center overflow-hidden min-w-0"
           style={{
             background: 'linear-gradient(180deg, #3a1912 0%, #270f09 50%, #1a0805 100%)',
             backgroundImage: 'linear-gradient(180deg, #3a1912 0%, #220b06 100%), repeating-linear-gradient(0deg, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) 1px, transparent 1px, transparent 4px)',
@@ -130,8 +122,8 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
             ))}
           </div>
 
-          {/* Colunas internas de dados alinhadas */}
-          <div className="w-full flex items-center justify-between sm:grid sm:grid-cols-8 lg:grid-cols-9 gap-1.5 z-10 min-w-0">
+          {/* Colunas internas de dados alinhadas com o cabeçalho da tabela */}
+          <div className="w-full flex items-center justify-between sm:grid sm:grid-cols-7 md:grid-cols-8 lg:grid-cols-9 gap-1.5 z-10 min-w-0">
             {/* Nome & Subtítulo */}
             <div className="min-w-0 flex-1 sm:col-span-5 md:col-span-4 pr-1 sm:pr-2 overflow-hidden">
               <h4
@@ -162,13 +154,10 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
                   <PackageX size={10} aria-hidden="true" /> Esgotado
                 </span>
               )}
-              {mostrarEstoque && (
-                <span className="mt-1 block font-serif text-[10px] text-[#8c6b41]">{estoqueVisivel}</span>
-              )}
             </div>
 
             {/* Preço */}
-            <div className="shrink-0 sm:col-span-3 md:col-span-2 border-l border-[#8c6b41]/40 pl-2 pr-1 sm:px-1 flex items-center justify-end sm:justify-center gap-1 sm:gap-1.5">
+            <div className="shrink-0 sm:col-span-2 border-l border-[#8c6b41]/40 pl-2 pr-1 sm:px-1 flex items-center justify-end sm:justify-center gap-1 sm:gap-1.5">
               <Coins size={12} className="text-[#f59e0b] drop-shadow-[0_0_2px_rgba(245,158,11,0.6)] shrink-0" />
               <span
                 className="font-mono text-xs sm:text-sm font-bold text-[#fde68a] tracking-wider whitespace-nowrap"
@@ -221,8 +210,9 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
 
       {/* BOTÕES DE AÇÃO: INFO & COMPRAR (No mobile ficam em barra inferior ergonômica, no sm/md voltam para a grade) */}
       <div className="flex sm:contents items-center justify-between sm:justify-center gap-2 pt-1 sm:pt-0 border-t border-[#3a2c1d]/60 sm:border-0">
-        {/* 3. INFORMAÇÃO (i), CARRINHO DE COMPRAS (adição rápida) E COMPARTILHAR O LINK */}
-        <div className="sm:col-span-2 flex items-center justify-center gap-1 shrink-0">
+        {/* 3. INFORMAÇÃO (i): abre a vitrine do item. Comprar, compartilhar e
+            adicionar ao carrinho ficam no modal de detalhes. */}
+        <div className="sm:col-span-1 flex items-center justify-center shrink-0">
           <button
             type="button"
             onClick={(e) => {
@@ -254,52 +244,6 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
               i
             </span>
           </button>
-
-          {/* CARRINHO: marca a mercadoria no carrinho de compras sem abrir o modal */}
-          <button
-            id={`btn-carrinho-${item.id}`}
-            type="button"
-            disabled={bloqueado || esgotado}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (!bloqueado && !esgotado) {
-                onAdicionarAoCarrinho(item);
-              }
-            }}
-            className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all ${
-              bloqueado || esgotado
-                ? 'opacity-50 cursor-not-allowed'
-                : 'hover:scale-105 hover:brightness-125 cursor-pointer active:scale-95'
-            }`}
-            style={{
-              background: noCarrinho
-                ? 'linear-gradient(180deg, #4a3413 0%, #2a1d0c 50%, #150e05 100%)'
-                : 'linear-gradient(180deg, #303942 0%, #191f25 50%, #0c0e11 100%)',
-              border: `1px solid ${noCarrinho ? '#c5a059' : '#4a5866'}`,
-              boxShadow: 'inset 0 1.5px 2px rgba(0,0,0,0.95), 0 1px 2px rgba(0,0,0,0.6)',
-            }}
-            title={
-              bloqueado
-                ? rotuloBloqueio
-                : esgotado
-                  ? rotuloEsgotado
-                  : noCarrinho
-                    ? `${item.nome} já está no carrinho — clique para atualizar a quantidade`
-                    : `Adicionar ${item.nome} ao carrinho`
-            }
-            aria-label={
-              bloqueado
-                ? rotuloBloqueio
-                : esgotado
-                  ? rotuloEsgotado
-                  : noCarrinho
-                    ? `${item.nome} já está no carrinho`
-                    : `Adicionar ${item.nome} ao carrinho`
-            }
-          >
-            <ShoppingCart size={13} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
-          </button>
-          <BotaoCompartilharMercadoria id={`btn-compartilhar-${item.id}`} item={item} tamanho="linha" />
         </div>
 
         {/* 4. BOTÃO COMPRAR PADRÃO DO SISTEMA (GothicButton) */}

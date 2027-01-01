@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { User, Search, Coins, Hammer, ShoppingCart, Boxes } from 'lucide-react';
 import { GothicButton } from '../GothicButton';
 import { ROUTES } from '../../routes/paths';
@@ -38,7 +38,10 @@ export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
   onAbrirSelecaoComprador,
   onCriarMercadoria,
   onAbrirCarrinho,
-}) => (
+}) => {
+  const navigate = useNavigate();
+
+  return (
   <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
     {/* Botão de Seleção de Personagem Comprador (Abre Modal Elegante) */}
     {tenantId && <button
@@ -87,17 +90,25 @@ export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
       </div>
     </div>}
 
-    {/* Estoque do Mercado: o Mestre do cliente e o Administrador ajustam a prateleira */}
+    {/* Estoque do Mercado: o Mestre do cliente e o Administrador ajustam a prateleira.
+        Mesmo botão gótico de "Criar Mercadoria", para as ações da barra ficarem iguais. */}
     {canManageMarketStock && (
-      <Link
-        id="btn-estoque-do-mercado"
-        to={ROUTES.mercadoEstoque}
-        className="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 h-10 bg-[#120f0d]/95 hover:bg-[#1c140d] border border-[#5a4225] hover:border-[#c5a059] px-3 rounded-xs shadow-[0_2px_8px_rgba(0,0,0,0.8)] font-cinzel text-[10px] font-bold uppercase tracking-[0.12em] text-[#c6a66d] hover:text-[#f3dfaa] transition-all cursor-pointer"
-        title="Abrir o estoque do Mercado do seu cliente"
-      >
-        <Boxes size={14} className="text-[#c5a059] shrink-0" aria-hidden="true" />
-        <span className="whitespace-nowrap">Estoque</span>
-      </Link>
+      <div className="col-span-2 sm:col-span-1 sm:w-auto">
+        <GothicButton
+          id="btn-estoque-do-mercado"
+          onClick={() => navigate(ROUTES.mercadoEstoque)}
+          variant="primary"
+          size="sm"
+          width={150}
+          height={40}
+          className="w-full sm:w-[150px] shrink-0 h-10"
+          title="Abrir o estoque do Mercado do seu cliente"
+          aria-label="Abrir o estoque do Mercado do seu cliente"
+        >
+          <Boxes size={14} className="mr-1 text-[#d4af37]" aria-hidden="true" />
+          Estoque
+        </GothicButton>
+      </div>
     )}
 
     {/* Botão de Criar Mercadoria (Exclusivo para o Administrador) */}
@@ -124,7 +135,7 @@ export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
         id="btn-abrir-carrinho"
         type="button"
         onClick={onAbrirCarrinho}
-        className="relative col-span-2 sm:col-span-1 justify-self-end flex items-center justify-center h-10 w-10 bg-[#120f0d]/95 hover:bg-[#1c140d] border border-[#5a4225] hover:border-[#c5a059] rounded-xs shadow-[0_2px_8px_rgba(0,0,0,0.8)] transition-all cursor-pointer group"
+        className="relative col-span-2 sm:col-span-1 justify-self-end flex items-center justify-center h-10 w-10 bg-[#120f0d]/95 hover:bg-[#1c140d] border border-[#5a4225] hover:border-[#c5a059] rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.8)] transition-all cursor-pointer group"
         title="Abrir o carrinho de compras"
         aria-label={
           quantidadeNoCarrinho > 0
@@ -145,6 +156,7 @@ export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
     )}
 
   </div>
-);
+  );
+};
 
 export default CabecalhoDoMercado;

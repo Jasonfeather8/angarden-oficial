@@ -24,7 +24,7 @@ import { useCompradorDoMercado } from '../components/mercado/useCompradorDoMerca
 import { useModaisDoMercado } from '../components/mercado/useModaisDoMercado';
 import { PainelDoCarrinho } from '../components/mercado/PainelDoCarrinho';
 import { useCarrinhoDoMercado } from '../store/useCarrinhoDoMercado';
-import { mercadoService, quantidadeInicialDeCompra } from '../services/mercadoService';
+import { mercadoService } from '../services/mercadoService';
 import { MERCADO_ITEM_PARAM } from '../routes/paths';
 import { CABECALHO_POR_SECAO, secaoDoItem, type SecaoMercado } from '../components/mercado/catalogoMercado';
 
@@ -240,10 +240,8 @@ export const MercadoPage: React.FC = () => {
                 rotuloCategoria={catalogo.rotuloEscopo}
                 temPermissaoEpica={comprador.temPermissaoEpica}
                 temPermissaoArcano={comprador.temPermissaoArcano}
-                idsNoCarrinho={idsNoCarrinho}
                 onAbrirDetalhes={modais.abrirDetalhes}
                 onAbrirInfo={modais.abrirInfo}
-                onAdicionarAoCarrinho={(item) => adicionarAoCarrinho(item, quantidadeInicialDeCompra(item))}
                 onPreloadDetalhes={preloadModaisDoCatalogo}
                 onRecarregar={catalogo.recarregarItens}
                 page={catalogo.page}

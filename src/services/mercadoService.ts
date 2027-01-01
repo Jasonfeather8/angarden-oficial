@@ -40,11 +40,6 @@ export function custoDaCompra(item: MercadoItem, quantidade: number): number {
   return item.preco * (quantidade / loteDeCompra(item));
 }
 
-/** Quantidade com que um item entra no carrinho: uma dúzia para projéteis, uma unidade para o resto. */
-export function quantidadeInicialDeCompra(item: MercadoItem): number {
-  return loteDeCompra(item) > 1 ? LOTE_PROJETEIS : 1;
-}
-
 const COLUNAS_TIPADAS = ['nome', 'categoria', 'material', 'peso', 'dano', 'rd_base', 'preco', 'is_epico', 'efeito', 'descricao', 'icone_tipo', 'imagem_url'] as const;
 const CAMPOS_EXTRA = ['tipo', 'subcategoria', 'ponta', 'resist', 'pecas', 'rd_por_peca', 'tensao', 'prec', 'alcance', 'duracao', 'consequencia', 'ativacao', 'gasto', 'carga', 'lr', 'poder', 'recarga', 'rm', 'dependencia', 'uso', 'efeito_resumo', 'efeito_completo', 'citacao', 'requisitos', 'is_raro', 'informacoes', 'toxidade', 'doses', 'dificuldade', 'colaterais', 'local', 'classe', 'funcao', 'qualidade', 'propriedade', 'bonus', 'saciedade', 'teor', 'vida', 'velocidade', 'nh'] as const satisfies readonly (keyof MercadoItem)[];
 
