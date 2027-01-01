@@ -1,0 +1,1 @@
+create index if not exists market_stock_item_idx on public.market_stock (item_id)

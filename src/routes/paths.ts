@@ -9,6 +9,7 @@ export const ROUTES = {
   personagens: '/personagens',
   ficha: '/ficha/:characterId',
   mercado: '/mercado',
+  mercadoEstoque: '/mercado/estoque',
   grimorio: '/grimorio',
   biblioteca: '/biblioteca',
   cronicas: '/cronicas',

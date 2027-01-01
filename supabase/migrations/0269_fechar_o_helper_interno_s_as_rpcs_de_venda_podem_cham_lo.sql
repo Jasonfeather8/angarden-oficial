@@ -1,0 +1,1 @@
+revoke all on function public.devolver_item_ao_estoque(uuid, text, numeric) from public, anon, authenticated

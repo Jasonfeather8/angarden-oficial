@@ -22,6 +22,7 @@ import {
   ConviteAmizadePage,
   CronicaDetalhePage,
   DashboardPage,
+  EstoqueDoMercadoPage,
   FichaTecnicaPage,
   GrimorioPage,
   LoginPage,
@@ -102,6 +103,14 @@ export default function App() {
           <Route path={ROUTES.personagens} element={<PersonagensPage />} />
           <Route path={ROUTES.ficha} element={<FichaTecnicaPage />} />
           <Route path={ROUTES.mercado} element={<MercadoPage />} />
+          <Route
+            path={ROUTES.mercadoEstoque}
+            element={
+              <ProtectedRoute roles={['mestre', 'admin']}>
+                <EstoqueDoMercadoPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path={ROUTES.grimorio} element={<GrimorioPage />} />
           <Route path={ROUTES.biblioteca} element={<BibliotecaPage />} />
           <Route path={ROUTES.cronicas} element={<CronicasPage />} />

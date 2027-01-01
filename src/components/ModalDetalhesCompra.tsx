@@ -13,7 +13,7 @@ import {
   unidadesDescartaveisDoItem,
   DesfechoConsumo,
 } from '../services/inventarioService';
-import { loteDeCompra, custoDaCompra, LOTE_PROJETEIS, MAX_UNIDADES_PROJETEIS } from '../services/mercadoService';
+import { loteDeCompra, custoDaCompra, estaEsgotado, maximoDeCompra, LOTE_PROJETEIS, MAX_UNIDADES_PROJETEIS } from '../services/mercadoService';
 import { Coins, Weight, Shield, Sparkles, AlertCircle, CheckCircle2, Lock, Edit3, Trash2, Package, ShoppingCart } from 'lucide-react';
 
 /**
@@ -120,30 +120,46 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
     setLoading(false);
-    setQuantidade(item && loteDeCompra(item) > 1 ? LOTE_PROJETEIS : 1);
-  }, [item, isOpen]);
+    if (!item) {
+      setQuantidade(1);
+      return;
+    }
+    const inicial = loteDeCompra(item) > 1 ? LOTE_PROJETEIS : 1;
+    const itemBloqueado = (item.is_epico && !temPermissaoEpica)
+      || (Boolean(item.categoria?.startsWith('arcano_')) && !temPermissaoArcano);
+    const maximo = origem === 'mercado' && !itemBloqueado ? maximoDeCompra(item) : null;
+    setQuantidade(maximo === 0 ? 0 : maximo === null ? inicial : Math.min(maximo, inicial));
+  }, [item, isOpen, origem, temPermissaoEpica, temPermissaoArcano]);
 
   if (!item) return null;
 
   const lote = loteDeCompra(item);
   const ehProjetil = lote > 1;
+  const bloqueadoPorEpico = item.is_epico && !temPermissaoEpica;
+  const bloqueadoPorArcano = Boolean(item.categoria?.startsWith('arcano_')) && !temPermissaoArcano;
+  const maximoEstoque = origem === 'mercado' && !bloqueadoPorEpico && !bloqueadoPorArcano ? maximoDeCompra(item) : null;
+  const tetoQuantidade = maximoEstoque ?? (ehProjetil ? MAX_UNIDADES_PROJETEIS : null);
+  const quantidadeEstoque = maximoEstoque === null
+    ? null
+    : ehProjetil
+      ? `${maximoEstoque / lote} ${maximoEstoque / lote === 1 ? 'dúzia' : 'dúzias'} disponíveis`
+      : `${maximoEstoque} ${maximoEstoque === 1 ? 'unidade disponível' : 'unidades disponíveis'}`;
   const custoTotal = custoDaCompra(item, quantidade);
   const pesoTotalAcrescentado = Number(((item.peso || 0) * quantidade).toFixed(2));
   const saldoSuficiente = saldoAtual >= custoTotal;
-  const bloqueadoPorEpico = item.is_epico && !temPermissaoEpica;
-  const bloqueadoPorArcano = Boolean(item.categoria?.startsWith('arcano_')) && !temPermissaoArcano;
   const bloqueadoPorCompra = !temPermissaoCompra;
-  const podeComprar = saldoSuficiente && !bloqueadoPorEpico && !bloqueadoPorArcano && !bloqueadoPorCompra && quantidade > 0;
+  const esgotado = origem === 'mercado' && !bloqueadoPorEpico && !bloqueadoPorArcano && estaEsgotado(item);
+  const podeComprar = saldoSuficiente && !bloqueadoPorEpico && !bloqueadoPorArcano && !bloqueadoPorCompra && !esgotado && quantidade > 0;
 
   const isArcano = item.categoria.startsWith('arcano_');
 
   const handleIncrement = () => {
-    setQuantidade((prev) => (ehProjetil ? Math.min(MAX_UNIDADES_PROJETEIS, prev + LOTE_PROJETEIS) : prev + 1));
+    setQuantidade((prev) => Math.min(tetoQuantidade ?? Infinity, ehProjetil ? prev + lote : prev + 1));
     setErrorMsg(null);
   };
 
   const handleDecrement = () => {
-    setQuantidade((prev) => (ehProjetil ? Math.max(LOTE_PROJETEIS, prev - LOTE_PROJETEIS) : prev > 1 ? prev - 1 : 1));
+    setQuantidade((prev) => prev <= 0 ? 0 : Math.max(lote, prev - lote));
     setErrorMsg(null);
   };
 
@@ -394,6 +410,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 className="flex-1 sm:flex-initial"
                 onClick={() => setConfirmandoExclusao(false)}
                 disabled={excluindo}
+                title={excluindo ? 'Aguarde a exclusão em andamento' : 'Cancelar exclusão'}
+                aria-label={excluindo ? 'Aguarde a exclusão em andamento' : 'Cancelar exclusão'}
               >
                 Cancelar
               </GothicButton>
@@ -405,6 +423,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 className="sm:flex-initial"
                 onClick={handleConfirmarExclusao}
                 disabled={excluindo}
+                title={excluindo ? 'Aguarde a exclusão em andamento' : 'Confirmar a exclusão definitiva'}
+                aria-label={excluindo ? 'Aguarde a exclusão em andamento' : 'Confirmar a exclusão definitiva'}
                 icon={<Trash2 size={12} />}
               >
                 {excluindo ? 'Excluindo...' : 'Confirmar Exclusão'}
@@ -526,6 +546,14 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
         ) : (
           /* Seletor de Quantidade e Resumo Financeiro (Mercado) */
           <div className="p-3.5 sm:p-4 rounded bg-[#100d0a] border border-[#3d2a1c] space-y-3">
+            {quantidadeEstoque !== null && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26170e] pb-2 font-serif text-xs">
+                <span className="text-[#a88d61]">Estoque disponível para este cliente</span>
+                <span className={esgotado ? 'font-cinzel font-bold text-[#c5a059]' : 'font-cinzel font-bold text-[#f2dfa8]'}>
+                  {esgotado ? 'Esgotado' : quantidadeEstoque}
+                </span>
+              </div>
+            )}
             {/* Seletor de Quantidade */}
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-xs uppercase tracking-wider text-[#a88d61] font-cinzel font-semibold">Quantidade:</span>
@@ -533,7 +561,9 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 <button
                   type="button"
                   onClick={handleDecrement}
-                  disabled={ehProjetil ? quantidade <= LOTE_PROJETEIS : quantidade <= 1}
+                  disabled={esgotado || (ehProjetil ? quantidade <= LOTE_PROJETEIS : quantidade <= 1)}
+                  title={esgotado ? 'Mercadoria esgotada para este cliente' : ehProjetil ? `Reduzir em ${lote} unidades` : 'Reduzir em uma unidade'}
+                  aria-label={esgotado ? 'Mercadoria esgotada; quantidade indisponível' : ehProjetil ? `Reduzir a quantidade em ${lote} unidades` : 'Reduzir a quantidade em uma unidade'}
                   className="px-3.5 py-1.5 sm:px-3 sm:py-1.5 text-[#c5a059] hover:bg-[#21150d] hover:text-[#f3ebd3] disabled:opacity-30 disabled:hover:bg-transparent font-bold text-base transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer"
                 >
                   -
@@ -544,7 +574,9 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 <button
                   type="button"
                   onClick={handleIncrement}
-                  disabled={ehProjetil && quantidade >= MAX_UNIDADES_PROJETEIS}
+                  disabled={esgotado || (tetoQuantidade !== null && quantidade >= tetoQuantidade)}
+                  title={esgotado ? 'Mercadoria esgotada para este cliente' : tetoQuantidade !== null && quantidade >= tetoQuantidade ? 'Limite disponível para este cliente atingido' : ehProjetil ? `Aumentar em ${lote} unidades` : 'Aumentar em uma unidade'}
+                  aria-label={esgotado ? 'Mercadoria esgotada; quantidade indisponível' : tetoQuantidade !== null && quantidade >= tetoQuantidade ? 'Limite disponível para este cliente atingido' : ehProjetil ? `Aumentar a quantidade em ${lote} unidades` : 'Aumentar a quantidade em uma unidade'}
                   className="px-3.5 py-1.5 sm:px-3 sm:py-1.5 text-[#c5a059] hover:bg-[#21150d] hover:text-[#f3ebd3] disabled:opacity-30 disabled:hover:bg-transparent font-bold text-base transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer"
                 >
                   +
@@ -615,7 +647,14 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
           </div>
         )}
 
-        {origem === 'mercado' && !saldoSuficiente && !bloqueadoPorEpico && !bloqueadoPorArcano && !bloqueadoPorCompra && (
+        {origem === 'mercado' && esgotado && (
+          <div role="status" className="flex items-center gap-2 p-3 rounded bg-[#21150d] border border-[#5a4225] text-[#c5a059] text-xs">
+            <Package size={16} className="flex-shrink-0" />
+            <span>Esta mercadoria está esgotada para o cliente atual.</span>
+          </div>
+        )}
+
+        {origem === 'mercado' && !saldoSuficiente && !bloqueadoPorEpico && !bloqueadoPorArcano && !bloqueadoPorCompra && !esgotado && (
           <div className="flex items-center gap-2 p-3 rounded bg-amber-950/40 border border-amber-800/80 text-amber-300 text-xs">
             <AlertCircle size={16} className="flex-shrink-0 text-amber-400" />
             <span>Saldo insuficiente na bolsa do personagem para completar a transação.</span>
@@ -696,6 +735,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 className="flex-1 sm:flex-initial"
                 onClick={() => setConfirmandoDescarte(false)}
                 disabled={loading}
+                title={loading ? 'Aguarde a operação em andamento' : 'Cancelar descarte'}
+                aria-label={loading ? 'Aguarde a operação em andamento' : 'Cancelar descarte'}
               >
                 Cancelar
               </GothicButton>
@@ -708,6 +749,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 className="flex-1 sm:flex-initial"
                 onClick={() => handleExecutarDescarte(false)}
                 disabled={loading}
+                title={loading ? 'Aguarde o descarte em andamento' : 'Confirmar descarte'}
+                aria-label={loading ? 'Aguarde o descarte em andamento' : 'Confirmar descarte'}
                 icon={<Trash2 size={12} />}
               >
                 {loading ? 'Descartando...' : permiteEscolherQuantidade ? `Descartar ${quantidadeDescarte} un.` : 'Confirmar Descarte'}
@@ -722,6 +765,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                   className="flex-1 sm:flex-initial"
                   onClick={() => handleExecutarDescarte(true)}
                   disabled={loading}
+                  title={loading ? 'Aguarde o descarte em andamento' : 'Descartar todas as unidades'}
+                  aria-label={loading ? 'Aguarde o descarte em andamento' : 'Descartar todas as unidades'}
                   icon={<Trash2 size={12} />}
                 >
                   Descartar tudo
@@ -746,6 +791,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 className="w-full sm:w-auto"
                 onClick={() => setConfirmandoDescarte(true)}
                 disabled={loading || confirmandoDescarte}
+                title={loading ? 'Aguarde a operação em andamento' : confirmandoDescarte ? 'Confirme ou cancele o descarte aberto' : 'Descartar mercadoria'}
+                aria-label={loading ? 'Aguarde a operação em andamento' : confirmandoDescarte ? 'Confirme ou cancele o descarte aberto' : 'Descartar mercadoria'}
                 icon={<Trash2 size={13} />}
               >
                 Descartar
@@ -765,6 +812,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                   onClose();
                 }}
                 disabled={loading}
+                title={loading ? 'Aguarde a operação em andamento' : 'Voltar ao inventário'}
+                aria-label={loading ? 'Aguarde a operação em andamento' : 'Voltar ao inventário'}
               >
                 Voltar
               </GothicButton>
@@ -789,6 +838,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                         className="flex-1 sm:flex-initial"
                         onClick={handleExecutarDesequipar}
                         disabled={loading}
+                        title={loading ? 'Aguarde a operação em andamento' : 'Desequipar esta mercadoria'}
+                        aria-label={loading ? 'Aguarde a operação em andamento' : 'Desequipar esta mercadoria'}
                         icon={<Package size={13} />}
                       >
                         {loading ? 'Desequipando...' : 'Desequipar'}
@@ -804,6 +855,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                         className="flex-1 sm:flex-initial"
                         onClick={handleExecutarConsumir}
                         disabled={loading}
+                        title={loading ? 'Aguarde o consumo em andamento' : 'Consumir esta mercadoria'}
+                        aria-label={loading ? 'Aguarde o consumo em andamento' : 'Consumir esta mercadoria'}
                       >
                         {loading ? 'Consumindo...' : 'Consumir'}
                       </GothicButton>
@@ -818,6 +871,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                         className="flex-1 sm:flex-initial"
                         onClick={handleExecutarEquipar}
                         disabled={loading}
+                        title={loading ? 'Aguarde a operação em andamento' : 'Equipar esta mercadoria'}
+                        aria-label={loading ? 'Aguarde a operação em andamento' : 'Equipar esta mercadoria'}
                         icon={<Shield size={13} />}
                       >
                         {loading ? 'Equipando...' : 'Equipar'}
@@ -852,6 +907,8 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                 className="w-full sm:w-auto"
                 onClick={handleConfirmar}
                 disabled={!podeComprar || loading}
+                title={loading ? 'Compra em processamento' : esgotado ? 'Mercadoria esgotada para este cliente' : !podeComprar ? 'Compra indisponível: verifique permissões ou saldo' : 'Confirmar compra'}
+                aria-label={loading ? 'Compra em processamento' : esgotado ? 'Mercadoria esgotada para este cliente; compra indisponível' : !podeComprar ? 'Compra indisponível: verifique permissões ou saldo' : 'Confirmar compra'}
                 icon={loading ? <Sparkles className="animate-spin" size={15} /> : <Coins size={15} />}
               >
                 {loading ? 'Processando...' : 'Confirmar Compra'}
@@ -866,9 +923,9 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                   id="btn-adicionar-ao-carrinho"
                   type="button"
                   onClick={handleAdicionarAoCarrinho}
-                  disabled={loading || bloqueadoPorEpico || bloqueadoPorArcano}
+                  disabled={loading || bloqueadoPorEpico || bloqueadoPorArcano || esgotado}
                   className={`w-[30px] h-[30px] rounded-full flex items-center justify-center shrink-0 transition-all ${
-                    loading || bloqueadoPorEpico || bloqueadoPorArcano
+                    loading || bloqueadoPorEpico || bloqueadoPorArcano || esgotado
                       ? 'opacity-50 cursor-not-allowed'
                       : 'hover:scale-105 hover:brightness-125 cursor-pointer active:scale-95'
                   }`}
@@ -884,18 +941,26 @@ export const ModalDetalhesCompra: React.FC<ModalDetalhesCompraProps> = ({
                       ? 'Arsenal Épico Restrito'
                       : bloqueadoPorArcano
                         ? 'Mercado Arcano Restrito'
-                        : noCarrinho
-                          ? 'Este item já está no carrinho — clique para atualizar a quantidade'
-                          : 'Adicionar este item ao carrinho de compras'
+                        : esgotado
+                          ? 'Mercadoria esgotada para este cliente'
+                          : loading
+                            ? 'Aguarde o processamento atual'
+                            : noCarrinho
+                              ? 'Este item já está no carrinho — clique para atualizar a quantidade'
+                              : 'Adicionar este item ao carrinho de compras'
                   }
                   aria-label={
                     bloqueadoPorEpico
                       ? 'Arsenal Épico Restrito'
                       : bloqueadoPorArcano
                         ? 'Mercado Arcano Restrito'
-                        : noCarrinho
-                          ? 'Item já está no carrinho de compras'
-                          : 'Adicionar item ao carrinho de compras'
+                        : esgotado
+                          ? 'Mercadoria esgotada para este cliente'
+                          : loading
+                            ? 'Aguarde o processamento atual'
+                            : noCarrinho
+                              ? 'Item já está no carrinho de compras'
+                              : 'Adicionar item ao carrinho de compras'
                   }
                 >
                   <ShoppingCart size={14} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />

@@ -1,0 +1,1 @@
+grant select, insert, update, delete on table public.market_stock to service_role

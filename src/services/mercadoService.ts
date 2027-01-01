@@ -1,7 +1,7 @@
-import { MercadoItem, CategoriaMercado, FichaCompleta, ItemInventarioFicha } from '@/types';
+import { MercadoItem, CategoriaMercado, FichaCompleta } from '@/types';
 import { supabase } from '@/integrations/supabase/client';
 import { useSessionStore } from '@/store/useSessionStore';
-import { fichaService } from './fichaService';
+import { fichaService, montarFichaPersistida, type FichaPersistidaRow } from './fichaService';
 import { normalizarBusca, TAMANHO_MINIMO_BUSCA } from '@/utils/normalizarBusca';
 import { invalidateAsyncDataCache } from '../hooks/useAsyncData';
 import { cacheKeyPrefixes } from './cacheKeys';
@@ -9,9 +9,30 @@ import { withTimeout } from '../utils/withTimeout';
 
 export const LOTE_PROJETEIS = 12;
 export const MAX_UNIDADES_PROJETEIS = 48;
+/** Estoque com que toda mercadoria nasce; peças únicas valem 1. */
+export const ESTOQUE_INICIAL_PADRAO = 50;
+/** Dias para o estoque comum voltar ao inicial. */
+export const REPOSICAO_DIAS_PADRAO = 3;
 
 export function loteDeCompra(item: MercadoItem): number {
   return item.categoria === 'mercado_progeteis' ? LOTE_PROJETEIS : 1;
+}
+
+/** O item acabou no estoque deste cliente — projéteis contam por dúzias cheias. */
+export function estaEsgotado(item: MercadoItem): boolean {
+  const maximo = maximoDeCompra(item);
+  return maximo !== null && maximo <= 0;
+}
+
+/**
+ * Teto de compra de uma mercadoria para o cliente: projéteis saem em dúzias cheias
+ * e nada passa do estoque. `null` quando a consulta não trouxe o estoque.
+ */
+export function maximoDeCompra(item: MercadoItem): number | null {
+  if (item.estoque_disponivel === undefined) return null;
+  const lote = loteDeCompra(item);
+  if (lote > 1) return Math.max(0, Math.min(MAX_UNIDADES_PROJETEIS, Math.floor(item.estoque_disponivel / lote) * lote));
+  return Math.max(0, item.estoque_disponivel);
 }
 
 // O preço de projéteis é o da dúzia, por isso a divisão pelo lote.
@@ -42,6 +63,10 @@ type MarketRow = {
   icone_tipo: string | null;
   imagem_url: string | null;
   dados: Record<string, unknown> | null;
+  estoque_inicial?: number | string | null;
+  is_unico?: boolean | null;
+  reposicao_dias?: number | string | null;
+  estoque_disponivel?: number | string | null;
 };
 
 type NovidadeRow = MarketRow & { created_at: string };
@@ -70,7 +95,14 @@ function toRow(item: MercadoItem) {
     imagem_url: item.imagem_url ?? null,
   };
 
-  return { ...colunasTipadas, dados };
+  return {
+    ...colunasTipadas,
+    dados,
+    // Peça única vale sempre 1 no banco; o gatilho de normalização confirma isso.
+    estoque_inicial: Math.max(0, Math.trunc(Number(item.estoque_inicial ?? ESTOQUE_INICIAL_PADRAO))),
+    is_unico: Boolean(item.is_unico),
+    reposicao_dias: Math.max(1, Math.trunc(Number(item.reposicao_dias ?? REPOSICAO_DIAS_PADRAO))),
+  };
 }
 
 function fromRow(row: MarketRow): MercadoItem {
@@ -89,6 +121,17 @@ function fromRow(row: MarketRow): MercadoItem {
     descricao: row.descricao ?? undefined,
     icone_tipo: row.icone_tipo ?? 'sword',
     imagem_url: row.imagem_url ?? undefined,
+    estoque_inicial: row.estoque_inicial === undefined || row.estoque_inicial === null
+      ? ESTOQUE_INICIAL_PADRAO
+      : Number(row.estoque_inicial),
+    is_unico: Boolean(row.is_unico),
+    reposicao_dias: row.reposicao_dias === undefined || row.reposicao_dias === null
+      ? REPOSICAO_DIAS_PADRAO
+      : Number(row.reposicao_dias),
+    // A vitrine devolve o disponível; as consultas diretas ao catálogo não têm estoque.
+    estoque_disponivel: row.estoque_disponivel === undefined || row.estoque_disponivel === null
+      ? undefined
+      : Number(row.estoque_disponivel),
   } as MercadoItem;
 }
 
@@ -111,7 +154,9 @@ export interface MercadoLookupRef {
   nome?: string;
 }
 
-const COLUNAS_LISTAGEM = 'id, nome, categoria, material, peso, dano, rd_base, preco, is_epico, efeito, descricao, icone_tipo, imagem_url, dados';
+const COLUNAS_LISTAGEM = 'id, nome, categoria, material, peso, dano, rd_base, preco, is_epico, efeito, descricao, icone_tipo, imagem_url, dados, estoque_inicial, is_unico, reposicao_dias';
+/** A vitrine acrescenta o estoque vigente do cliente ao catálogo. */
+const COLUNAS_VITRINE = `${COLUNAS_LISTAGEM}, estoque_disponivel`;
 const lookupItens = new Map<string, MercadoItem>();
 const CATALOGO_TTL_MS = 60_000;
 const catalogoPorCategoria = new Map<CategoriaMercado, { itens: MercadoItem[]; carregadoEm: number }>();
@@ -127,7 +172,7 @@ export async function contarItens(): Promise<number> {
 /** Leitura pontual da mercadoria de um link compartilhado. */
 export async function buscarItemPorId(id: string): Promise<MercadoItem | null> {
   const { data, error } = await withTimeout(
-    Promise.resolve(supabase.from('market_items').select(COLUNAS_LISTAGEM).eq('id', id).maybeSingle())
+    Promise.resolve(supabase.from('mercado_vitrine').select(COLUNAS_VITRINE).eq('id', id).maybeSingle())
   );
   if (error) throw new Error('Não foi possível abrir a mercadoria compartilhada: ' + error.message);
   return data ? fromRow(data as unknown as MarketRow) : null;
@@ -135,8 +180,8 @@ export async function buscarItemPorId(id: string): Promise<MercadoItem | null> {
 
 export async function listarNovidades(limite = 6): Promise<NovidadeMercado[]> {
   const { data, error } = await supabase
-    .from('market_items')
-    .select(`${COLUNAS_LISTAGEM}, created_at`)
+    .from('mercado_vitrine')
+    .select(`${COLUNAS_VITRINE}, created_at`)
     .order('created_at', { ascending: false })
     .order('id', { ascending: true })
     .limit(limite);
@@ -177,8 +222,8 @@ function aplicarCategoria<T extends { eq: (column: string, value: string) => T; 
 
 export async function listarItens(filtros: MercadoFiltros): Promise<MercadoPagina> {
   let query = supabase
-    .from('market_items')
-    .select(COLUNAS_LISTAGEM, { count: 'exact' })
+    .from('mercado_vitrine')
+    .select(COLUNAS_VITRINE, { count: 'exact' })
     .order('ordem', { ascending: true })
     .order('created_at', { ascending: false })
     .order('id', { ascending: true });
@@ -202,7 +247,7 @@ export async function listarItens(filtros: MercadoFiltros): Promise<MercadoPagin
 }
 
 export async function buscarItens(filtros: { busca: string; page: number; pageSize: number }): Promise<MercadoPagina> {
-  let query = supabase.from('market_items').select(COLUNAS_LISTAGEM, { count: 'exact' })
+  let query = supabase.from('mercado_vitrine').select(COLUNAS_VITRINE, { count: 'exact' })
     .order('ordem', { ascending: true }).order('created_at', { ascending: false }).order('id', { ascending: true });
   const termoBusca = normalizarBusca(filtros.busca);
   if (termoBusca.length >= TAMANHO_MINIMO_BUSCA) query = query.ilike('busca', `%${termoBusca}%`);
@@ -304,69 +349,49 @@ async function upsertMercadoria(item: MercadoItem, operation: 'criar' | 'atualiz
   return item;
 }
 
-/**
- * Junta a mercadoria comprada ao inventário da ficha: quando o item já existe,
- * soma a quantidade e consolida os atributos técnicos; senão, cria a linha.
- */
-function aplicarItemAoInventario(
-  inventario: ItemInventarioFicha[],
-  item: MercadoItem,
-  quantidade: number
-): void {
-  const itemExistenteIndex = inventario.findIndex(
-    (inv) => inv.item.toLowerCase() === item.nome.toLowerCase()
-  );
-
-  const desc = item.citacao || item.descricao || (item.efeito ? `${item.material || ''} - ${item.efeito}` : (item.material || 'Item adquirido no mercado'));
-
-  const itemProps = {
-    item: item.nome,
-    nome: item.nome,
-    peso: Number((item.peso || 0).toFixed(2)),
-    descricao: desc,
-    descricao_completa: item.descricao || item.informacoes || item.efeito || desc,
-    citacao: item.citacao || item.informacoes,
-    informacoes: item.informacoes || item.citacao || item.descricao,
-    categoria: item.categoria,
-    subcategoria: item.subcategoria,
-    tipo: item.tipo,
-    material: item.material,
-    preco: item.preco !== undefined ? item.preco : 0,
-    dano: item.dano,
-    dano_arma: item.dano,
-    resist: item.resist !== undefined ? item.resist : (item as { resistencia?: number }).resistencia,
-    tensao: item.tensao,
-    prec: item.prec,
-    rd_base: item.rd_base,
-    rd_por_peca: item.rd_por_peca,
-    efeito: item.efeito,
-    efeito_resumo: item.efeito_resumo || item.efeito,
-    efeito_completo: item.efeito_completo || item.efeito,
-    requisitos: item.requisitos || item.material,
-    is_raro: Boolean(item.is_epico),
-    is_epico: Boolean(item.is_epico),
-    imagem_url: item.imagem_url,
-    icone_tipo: item.icone_tipo,
-  };
-
-  if (itemExistenteIndex >= 0) {
-    // Atualiza quantidade e consolida todos os atributos técnicos do item
-    const it = inventario[itemExistenteIndex];
-    const novaQtd = (it.quantidade || 1) + quantidade;
-    Object.assign(it, itemProps, {
-      id: it.id,
-      quantidade: novaQtd,
-      peso: Number(((it.peso || item.peso || 0)).toFixed(2)),
-      is_raro: Boolean(item.is_epico || it.is_raro),
-      is_epico: Boolean(item.is_epico || it.is_epico),
-    });
-  } else {
-    inventario.push({
-      id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      quantidade: quantidade,
-      ...itemProps,
-    });
+/** O PostgREST devolve a mensagem do banco em um objeto simples, não em um Error. */
+function mensagemDoErro(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const mensagem = (error as { message: unknown }).message;
+    if (typeof mensagem === 'string' && mensagem.trim()) return mensagem;
   }
+  return 'Falha inesperada na comunicação com o servidor.';
+}
+
+/**
+ * A compra acontece inteira no banco: a RPC confere saldo, estoque e permissões,
+ * baixa o estoque do cliente, debita as Moedas e entrega os itens no inventário
+ * na mesma transação. Aqui só resta refazer os valores derivados da ficha gravada.
+ */
+async function comprarNoServidor(
+  fichaId: string,
+  linhas: LinhaDeCompraEmLote[]
+): Promise<{ total: number; fichaAtualizada: FichaCompleta }> {
+  // Cada viagem à rede tem limite próprio: uma resposta que nunca chega não pode
+  // deixar o modal de compra preso em "Processando..." para sempre.
+  const { data, error } = await withTimeout(Promise.resolve(supabase.rpc('comprar_do_mercado', {
+    p_character_id: fichaId,
+    p_itens: linhas.map((linha) => ({ itemId: linha.item.id, quantidade: linha.quantidade })),
+  })));
+  if (error) throw new Error(mensagemDoErro(error));
+
+  const pacote = (data ?? {}) as { total?: unknown; ficha?: unknown };
+  const fichaGravada = pacote.ficha
+    ? montarFichaPersistida(pacote.ficha as FichaPersistidaRow)
+    : null;
+  if (!fichaGravada) {
+    throw new Error('A compra foi registrada, mas a ficha do personagem não voltou do servidor.');
+  }
+
+  // Peso, carga e defesas saem do motor da ficha, sobre o documento que o banco gravou.
+  const fichaAtualizada = fichaService.calcularEngine(fichaGravada);
+  const salvo = await withTimeout(fichaService.saveFicha(fichaId, fichaAtualizada));
+  if (!salvo) {
+    throw new Error('A compra foi registrada, mas não foi possível recalcular a ficha do personagem.');
+  }
+
+  return { total: Number(pacote.total) || 0, fichaAtualizada };
 }
 
 export interface LinhaDeCompraEmLote {
@@ -391,6 +416,10 @@ export const mercadoService = {
   getItensPorCategoria,
   limparCaches,
 
+  /**
+   * Compra de um item: quem valida e grava é a RPC `comprar_do_mercado`, que baixa
+   * o estoque do cliente, debita as Moedas e entrega o item no inventário de uma vez.
+   */
   efetuarCompra: async ({
     fichaId,
     item,
@@ -400,36 +429,7 @@ export const mercadoService = {
     item: MercadoItem;
     quantidade: number;
   }): Promise<{ sucesso: boolean; mensagem: string; saldoRestante: number; novoPeso: number; fichaAtualizada: FichaCompleta }> => {
-    // Cada viagem à rede tem limite próprio: uma resposta que nunca chega não pode
-    // deixar o modal de compra preso em "Processando..." para sempre.
-    // A compra é leitura-modificação-escrita e não pode partir de uma cópia em cache.
-    const ficha = await withTimeout(fichaService.getFicha(fichaId, { ignorarCache: true }));
-    if (!ficha) {
-      throw new Error('Ficha do personagem não encontrada.');
-    }
-
-    const custoTotal = custoDaCompra(item, quantidade);
-    const saldoAtual = ficha.recursos?.dinheiro || 0;
-
-    if (saldoAtual < custoTotal) {
-      throw new Error(`Saldo insuficiente. Você possui ${saldoAtual} Moedas e a compra custa ${custoTotal}.`);
-    }
-
-    // Deduz o custo do dinheiro
-    const novoDinheiro = saldoAtual - custoTotal;
-    ficha.recursos.dinheiro = novoDinheiro;
-
-    // Adiciona o item comprado ao inventário
-    const inventarioAtual = ficha.suporte.inventario || [];
-    aplicarItemAoInventario(inventarioAtual, item, quantidade);
-    ficha.suporte.inventario = inventarioAtual;
-
-    // Recalcula ficha completa (carga_total_peso, statusCarga, defesas, penalidades)
-    const fichaAtualizada = fichaService.calcularEngine(ficha);
-    const salvo = await withTimeout(fichaService.saveFicha(fichaId, fichaAtualizada));
-    if (!salvo) {
-      throw new Error('Não foi possível gravar a compra na ficha do personagem. Tente novamente.');
-    }
+    const { fichaAtualizada } = await comprarNoServidor(fichaId, [{ item, quantidade }]);
 
     return {
       sucesso: true,
@@ -441,9 +441,9 @@ export const mercadoService = {
   },
 
   /**
-   * Compra do carrinho: uma única leitura da ficha, validação de todas as linhas
-   * antes de gravar e uma única gravação. Ou o carrinho inteiro é comprado, ou
-   * nada é — nenhuma linha fica pela metade.
+   * Compra do carrinho: a RPC recebe todas as linhas de uma só vez e valida cada
+   * uma antes de gravar. Ou o carrinho inteiro é comprado, ou nada é — nenhuma
+   * linha fica pela metade e o estoque nunca fica abaixo do que foi vendido.
    */
   efetuarCompraEmLote: async ({
     fichaId,
@@ -456,36 +456,7 @@ export const mercadoService = {
       throw new Error('O carrinho está vazio.');
     }
 
-    const ficha = await withTimeout(fichaService.getFicha(fichaId, { ignorarCache: true }));
-    if (!ficha) {
-      throw new Error('Ficha do personagem não encontrada.');
-    }
-
-    const total = Number(
-      linhas.reduce((soma, linha) => soma + custoDaCompra(linha.item, linha.quantidade), 0).toFixed(2)
-    );
-    const saldoAtual = ficha.recursos?.dinheiro || 0;
-
-    if (saldoAtual < total) {
-      throw new Error(
-        `Saldo insuficiente. Você possui ${saldoAtual} Moedas e o carrinho custa ${total}.`
-      );
-    }
-
-    ficha.recursos.dinheiro = Number((saldoAtual - total).toFixed(2));
-
-    const inventarioAtual = ficha.suporte.inventario || [];
-    for (const linha of linhas) {
-      aplicarItemAoInventario(inventarioAtual, linha.item, linha.quantidade);
-    }
-    ficha.suporte.inventario = inventarioAtual;
-
-    // Recalcula ficha completa (carga_total_peso, statusCarga, defesas, penalidades)
-    const fichaAtualizada = fichaService.calcularEngine(ficha);
-    const salvo = await withTimeout(fichaService.saveFicha(fichaId, fichaAtualizada));
-    if (!salvo) {
-      throw new Error('Não foi possível gravar a compra na ficha do personagem. Tente novamente.');
-    }
+    const { total, fichaAtualizada } = await comprarNoServidor(fichaId, linhas);
 
     return {
       total,
@@ -506,4 +477,121 @@ export const mercadoService = {
     limparCaches();
     return true;
   },
+  listarEstoqueDoMercado,
+  definirEstoqueDoMercado,
 };
+
+export interface EstoqueDoMercadoItem {
+  itemId: string;
+  nome: string;
+  categoria: CategoriaMercado;
+  isEpico: boolean;
+  /** Peça única: existe uma só no cliente e não volta sozinha para a prateleira. */
+  isUnico: boolean;
+  estoqueInicial: number;
+  reposicaoDias: number;
+  /** Unidades na prateleira do cliente neste momento. */
+  quantidade: number;
+  ultimaReposicao: string | null;
+  compradoPor: string | null;
+  compradoPorNome: string | null;
+  compradoEm: string | null;
+}
+
+export interface EstoqueDoMercadoPagina {
+  itens: EstoqueDoMercadoItem[];
+  total: number;
+}
+
+export interface FiltrosEstoqueDoMercado {
+  /** Cliente cujo estoque será gerido; ausente usa o cliente do próprio usuário. */
+  tenantId?: string | null;
+  categoria?: CategoriaMercado | null;
+  busca?: string;
+  page: number;
+  pageSize: number;
+}
+
+type EstoqueRow = {
+  item_id: string;
+  nome: string;
+  categoria: string;
+  is_epico: boolean;
+  is_unico: boolean;
+  estoque_inicial: number | string;
+  reposicao_dias: number | string;
+  quantidade: number | string;
+  ultima_reposicao: string | null;
+  comprado_por: string | null;
+  comprado_por_nome: string | null;
+  comprado_em: string | null;
+  total: number | string;
+};
+
+function fromEstoqueRow(row: EstoqueRow): EstoqueDoMercadoItem {
+  return {
+    itemId: row.item_id,
+    nome: row.nome,
+    categoria: row.categoria as CategoriaMercado,
+    isEpico: Boolean(row.is_epico),
+    isUnico: Boolean(row.is_unico),
+    estoqueInicial: Number(row.estoque_inicial) || 0,
+    reposicaoDias: Number(row.reposicao_dias) || REPOSICAO_DIAS_PADRAO,
+    quantidade: Number(row.quantidade) || 0,
+    ultimaReposicao: row.ultima_reposicao,
+    compradoPor: row.comprado_por,
+    compradoPorNome: row.comprado_por_nome,
+    compradoEm: row.comprado_em,
+  };
+}
+
+/**
+ * Estoque vigente de cada mercadoria para um cliente. A RPC devolve o disponível
+ * já com a reposição de 3 dias aplicada, e resolve a permissão no banco: o Mestre
+ * consulta o próprio cliente e o Administrador, qualquer um.
+ */
+export async function listarEstoqueDoMercado(filtros: FiltrosEstoqueDoMercado): Promise<EstoqueDoMercadoPagina> {
+  const { data, error } = await withTimeout(Promise.resolve(supabase.rpc('listar_estoque_do_mercado', {
+    p_tenant_id: filtros.tenantId ?? null,
+    p_categoria: filtros.categoria ?? null,
+    p_busca: filtros.busca?.trim() || null,
+    p_pagina: filtros.page,
+    p_tamanho: filtros.pageSize,
+  })));
+  if (error) throw new Error('Não foi possível carregar o estoque do Mercado: ' + mensagemDoErro(error));
+
+  const linhas = (data ?? []) as unknown as EstoqueRow[];
+  return {
+    itens: linhas.map(fromEstoqueRow),
+    total: linhas.length > 0 ? Number(linhas[0].total) || 0 : 0,
+  };
+}
+
+/**
+ * Ajusta a prateleira de uma mercadoria: um número zera ou limita o estoque e
+ * `null` reabastece até o estoque inicial do catálogo. A RPC recusa quem não é o
+ * Mestre do cliente nem o Administrador da plataforma.
+ */
+export async function definirEstoqueDoMercado({
+  itemId,
+  quantidade,
+  tenantId,
+}: {
+  itemId: string;
+  quantidade: number | null;
+  tenantId?: string | null;
+}): Promise<{ quantidade: number; estoqueInicial: number; isUnico: boolean }> {
+  const { data, error } = await withTimeout(Promise.resolve(supabase.rpc('definir_estoque_do_mercado', {
+    p_item_id: itemId,
+    p_quantidade: quantidade,
+    p_tenant_id: tenantId ?? null,
+  })));
+  if (error) throw new Error(mensagemDoErro(error));
+
+  const pacote = (data ?? {}) as { quantidade?: unknown; estoqueInicial?: unknown; isUnico?: unknown };
+  return {
+    quantidade: Number(pacote.quantidade) || 0,
+    estoqueInicial: Number(pacote.estoqueInicial) || 0,
+    isUnico: Boolean(pacote.isUnico),
+  };
+}

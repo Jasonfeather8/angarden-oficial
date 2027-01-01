@@ -1,0 +1,1 @@
+alter table public.market_stock enable row level security

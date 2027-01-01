@@ -139,7 +139,23 @@ async function carregarAcervoBase(tenantId: string): Promise<AcervoBase> {
   };
 }
 
-function montarFichaDoAcervo(row: AcervoFichaRow): FichaCompleta | null {
+/** Colunas que acompanham o `dados` jsonb na linha gravada da ficha. */
+export interface FichaPersistidaRow {
+  tenant_id: string;
+  edicao_liberada: boolean;
+  acesso_mercado_epico: boolean;
+  acesso_mercado_arcano: boolean | null;
+  acesso_mercado_lendario: boolean | null;
+  pode_comprar: boolean | null;
+  pode_negociar: boolean | null;
+  dados: FichaCompleta | null;
+}
+
+/**
+ * Monta a ficha completa a partir da linha gravada: o `dados` jsonb guarda a ficha
+ * inteira e as colunas de permissão são reinjetadas na identidade.
+ */
+export function montarFichaPersistida(row: FichaPersistidaRow): FichaCompleta | null {
   if (!row.dados) return null;
   const ficha = row.dados;
   ficha.identidade.edicao_liberada = row.edicao_liberada;
@@ -246,7 +262,7 @@ export const fichaService = {
     if (!options?.ignorarCache && tenantId && cacheAcervo?.tenantId === tenantId && Date.now() - cacheAcervo.at < ACERVO_TTL_MS) {
       const row = cacheAcervo.base.fichas.find((ficha) => ficha.character_id === characterId);
       if (row && row.tenant_id === tenantId) {
-        const ficha = montarFichaDoAcervo(row);
+        const ficha = montarFichaPersistida(row);
         if (ficha) return ficha;
       }
     }
@@ -260,15 +276,8 @@ export const fichaService = {
     if (error) throw new Error('Não foi possível carregar a ficha: ' + error.message);
 
     if (data) {
-      const ficha = data.dados as FichaCompleta;
-      ficha.identidade.edicao_liberada = data.edicao_liberada;
-      ficha.identidade.acesso_mercado_epico = data.acesso_mercado_epico;
-      ficha.identidade.acesso_mercado_arcano = data.acesso_mercado_arcano ?? true;
-      ficha.identidade.acesso_mercado_lendario = data.acesso_mercado_lendario ?? false;
-      ficha.identidade.pode_comprar = data.pode_comprar ?? true;
-      ficha.identidade.pode_negociar = data.pode_negociar ?? true;
-      ficha.identidade.tenant_id = data.tenant_id;
-      return ficha;
+      const ficha = montarFichaPersistida(data as unknown as FichaPersistidaRow);
+      if (ficha) return ficha;
     }
 
     // Personagens sem ficha salva começam sempre com a ficha em branco.

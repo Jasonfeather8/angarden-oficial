@@ -1,0 +1,1 @@
+grant select on table public.market_stock to authenticated

@@ -11,8 +11,11 @@ import type { PersonagemResumo } from '../ModalSelecionarComprador';
 /**
  * Domínio do comprador: comitiva disponível, ficha carregada, bolsa, carga,
  * permissões de compra e o fluxo de confirmação da compra.
+ *
+ * `onEstoqueAlterado` avisa o catálogo de que a prateleira mudou: a compra baixa
+ * o estoque no banco e a lista precisa ser relida para não mostrar o valor antigo.
  */
-export function useCompradorDoMercado() {
+export function useCompradorDoMercado({ onEstoqueAlterado }: { onEstoqueAlterado?: () => void } = {}) {
   const { can } = useAuthorization();
   const storeCharacterId = useFichaStore((state) => state.characterId);
   const setStoreCharacterId = useFichaStore((state) => state.setCharacterId);
@@ -129,6 +132,7 @@ export function useCompradorDoMercado() {
     // com ela, sem nenhuma releitura do documento inteiro no servidor.
     aplicarFichaNaTela(personagemId, resultado.fichaAtualizada);
     useFichaStore.getState().adotarFichaGravada(personagemId, resultado.fichaAtualizada);
+    onEstoqueAlterado?.();
   };
 
   // Compra do carrinho: todas as linhas em uma única gravação da ficha.
@@ -142,6 +146,7 @@ export function useCompradorDoMercado() {
 
     aplicarFichaNaTela(personagemId, resultado.fichaAtualizada);
     useFichaStore.getState().adotarFichaGravada(personagemId, resultado.fichaAtualizada);
+    onEstoqueAlterado?.();
     return resultado;
   };
 

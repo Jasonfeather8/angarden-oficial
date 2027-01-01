@@ -6,6 +6,7 @@ export const DashboardPage = React.lazy(() => import('../pages/DashboardPage').t
 export const PersonagensPage = React.lazy(() => import('../pages/PersonagensPage').then((module) => ({ default: module.PersonagensPage })));
 export const FichaTecnicaPage = React.lazy(() => import('../pages/FichaTecnicaPage').then((module) => ({ default: module.FichaTecnicaPage })));
 export const MercadoPage = React.lazy(() => import('../pages/MercadoPage').then((module) => ({ default: module.MercadoPage })));
+export const EstoqueDoMercadoPage = React.lazy(() => import('../pages/EstoqueDoMercadoPage').then((module) => ({ default: module.EstoqueDoMercadoPage })));
 export const GrimorioPage = React.lazy(() => import('../pages/GrimorioPage').then((module) => ({ default: module.GrimorioPage })));
 export const BibliotecaPage = React.lazy(() => import('../pages/BibliotecaPage').then((module) => ({ default: module.BibliotecaPage })));
 export const CronicasPage = React.lazy(() => import('../pages/CronicasPage').then((module) => ({ default: module.CronicasPage })));
@@ -34,6 +35,7 @@ const pageImports = new Map<string, () => Promise<unknown>>([
   [ROUTES.personagens, () => import('../pages/PersonagensPage')],
   [ROUTES.ficha, () => import('../pages/FichaTecnicaPage')],
   [ROUTES.mercado, () => import('../pages/MercadoPage')],
+  [ROUTES.mercadoEstoque, () => import('../pages/EstoqueDoMercadoPage')],
   [ROUTES.grimorio, () => import('../pages/GrimorioPage')],
   [ROUTES.biblioteca, () => import('../pages/BibliotecaPage')],
   [ROUTES.cronicas, () => import('../pages/CronicasPage')],
@@ -63,7 +65,7 @@ const pageImports = new Map<string, () => Promise<unknown>>([
  * durante o boot da tela inicial.
  */
 const routeGroups: string[][] = [
-  [ROUTES.dashboard, ROUTES.personagens, ROUTES.ficha, ROUTES.mercado],
+  [ROUTES.dashboard, ROUTES.personagens, ROUTES.ficha, ROUTES.mercado, ROUTES.mercadoEstoque],
   [ROUTES.cronicas, ROUTES.cronicaDetalhe],
   [ROUTES.admin.root, ROUTES.admin.solicitacoes, ROUTES.admin.clientes, ROUTES.admin.campanhas, ROUTES.admin.midia, ROUTES.admin.importarMagias, ROUTES.admin.biblioteca],
   [ROUTES.login, ROUTES.cadastro, ROUTES.recuperarSenha, ROUTES.redefinirSenha, ROUTES.authCallback],

@@ -1,0 +1,1 @@
+grant select on table public.mercado_vitrine to service_role

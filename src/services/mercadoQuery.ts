@@ -46,3 +46,34 @@ export function paginaInicialDoMercado(): PaginaMercadoParams {
     page: 1,
   };
 }
+
+export const TAMANHO_PAGINA_ESTOQUE = 20;
+
+export interface PaginaEstoqueParams {
+  /** Cliente cujo estoque será gerido; ausente usa o cliente do próprio usuário. */
+  tenantId: string | null;
+  categoria: CategoriaMercado | null;
+  busca: string;
+  page: number;
+}
+
+/** A chave nasce sob o prefixo `mercado`, então qualquer escrita no catálogo a descarta. */
+export function chavePaginaEstoque({ tenantId, categoria, busca, page }: PaginaEstoqueParams) {
+  return ['mercado', 'estoque', {
+    tenantId,
+    categoria,
+    busca,
+    page,
+    pageSize: TAMANHO_PAGINA_ESTOQUE,
+  }] as const;
+}
+
+export function carregarPaginaEstoque({ tenantId, categoria, busca, page }: PaginaEstoqueParams) {
+  return withTimeout(mercadoService.listarEstoqueDoMercado({
+    tenantId,
+    categoria,
+    busca,
+    page,
+    pageSize: TAMANHO_PAGINA_ESTOQUE,
+  }));
+}

@@ -305,6 +305,14 @@ export interface MercadoItem {
   preco: number;
   peso: number;
   quantidade?: number;
+  /** Estoque inicial do catálogo (padrão 50); peça única vale sempre 1. */
+  estoque_inicial?: number;
+  /** Peça única: existe uma só por cliente e não é reposta automaticamente. */
+  is_unico?: boolean;
+  /** Dias para o estoque comum voltar ao inicial. */
+  reposicao_dias?: number;
+  /** Unidades ainda disponíveis para o cliente; ausente quando a consulta não passa pela vitrine. */
+  estoque_disponivel?: number;
   material?: string;
   dano?: string | number;
   ponta?: string;

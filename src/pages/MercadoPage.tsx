@@ -33,8 +33,9 @@ export const MercadoPage: React.FC = () => {
   const { can, tenantId } = useAuthorization();
   const canManageCatalog = can.manageCatalog;
 
-  const comprador = useCompradorDoMercado();
   const catalogo = useCatalogoDoMercado();
+  // A compra baixa o estoque no banco: a lista do catálogo precisa ser relida.
+  const comprador = useCompradorDoMercado({ onEstoqueAlterado: catalogo.invalidarCatalogo });
   const modais = useModaisDoMercado({ onCatalogoAlterado: catalogo.invalidarCatalogo });
   const itensDoCarrinho = useCarrinhoDoMercado((state) => state.itens);
   const adicionarAoCarrinho = useCarrinhoDoMercado((state) => state.adicionar);

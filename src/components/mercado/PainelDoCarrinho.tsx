@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PlacaMetrica } from '@/components/ui/PlacaMetrica';
 import { Portal } from '@/components/ui/Portal';
 import { ToolbarButton } from '@/components/ui/ToolbarButton';
-import { LOTE_PROJETEIS, MAX_UNIDADES_PROJETEIS, custoDaCompra, loteDeCompra } from '@/services/mercadoService';
+import { LOTE_PROJETEIS, MAX_UNIDADES_PROJETEIS, custoDaCompra, loteDeCompra, maximoDeCompra } from '@/services/mercadoService';
 import { useCarrinhoDoMercado, type LinhaDoCarrinho } from '@/store/useCarrinhoDoMercado';
 import type { MercadoItem } from '@/types';
 
@@ -64,7 +64,18 @@ export const PainelDoCarrinho: React.FC<PainelDoCarrinhoProps> = ({
     itens.reduce((soma, linha) => soma + (linha.item.peso || 0) * linha.quantidade, 0).toFixed(2)
   );
   const saldoSuficiente = saldoAtual >= total;
-  const podeFinalizar = itens.length > 0 && saldoSuficiente && temPermissaoCompra && !processando;
+  const quantidadeAcimaDoEstoque = itens.some((linha) => {
+    const maximo = maximoDeCompra(linha.item);
+    return maximo !== null && linha.quantidade > maximo;
+  });
+  const motivoBloqueioFinalizacao = quantidadeAcimaDoEstoque
+    ? 'Ajuste a quantidade ao estoque disponível antes de finalizar.'
+    : !temPermissaoCompra
+      ? 'Este personagem não tem permissão de compra no mercado.'
+      : !saldoSuficiente
+        ? 'Saldo insuficiente para finalizar a compra.'
+        : 'Compra indisponível no momento.';
+  const podeFinalizar = itens.length > 0 && saldoSuficiente && temPermissaoCompra && !quantidadeAcimaDoEstoque && !processando;
   const valor = (numero: number) => numero.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
   const alterarQuantidade = (item: MercadoItem, bruto: number) => {
@@ -72,13 +83,13 @@ export const PainelDoCarrinho: React.FC<PainelDoCarrinhoProps> = ({
     setStatus(null);
     setErro(null);
     const lote = loteDeCompra(item);
-    if (lote > 1) {
-      // Projéteis são vendidos por dúzia: a quantidade fica entre 12 e 48, em passos de 12.
-      const duzias = Math.round((bruto || 0) / lote);
-      definirQuantidade(item.id, Math.min(MAX_UNIDADES_PROJETEIS, Math.max(LOTE_PROJETEIS, duzias * lote)));
-      return;
-    }
-    definirQuantidade(item.id, Math.max(1, Math.floor(bruto || 1)));
+    const maximoEstoque = maximoDeCompra(item);
+    if (maximoEstoque === 0) return;
+    const teto = maximoEstoque ?? (lote > 1 ? MAX_UNIDADES_PROJETEIS : Infinity);
+    const solicitada = lote > 1
+      ? Math.round((bruto || 0) / lote) * lote
+      : Math.floor(bruto || 1);
+    definirQuantidade(item.id, Math.min(teto, Math.max(lote, solicitada)));
   };
 
   const removerItem = (item: MercadoItem) => {
@@ -181,13 +192,25 @@ export const PainelDoCarrinho: React.FC<PainelDoCarrinhoProps> = ({
               <div className="space-y-2">
                 {itens.map((linha) => {
                   const item = linha.item;
-                  const ehProjetil = loteDeCompra(item) > 1;
+                  const lote = loteDeCompra(item);
+                  const ehProjetil = lote > 1;
                   const passo = ehProjetil ? LOTE_PROJETEIS : 1;
-                  const minimo = ehProjetil ? LOTE_PROJETEIS : 1;
+                  const minimo = passo;
+                  const maximoEstoque = maximoDeCompra(item);
+                  const tetoQuantidade = maximoEstoque ?? (ehProjetil ? MAX_UNIDADES_PROJETEIS : null);
+                  const passouDoEstoque = maximoEstoque !== null && linha.quantidade > maximoEstoque;
+                  const estoqueDisponivel = maximoEstoque === null
+                    ? null
+                    : ehProjetil
+                      ? `${maximoEstoque / passo} ${maximoEstoque / passo === 1 ? 'dúzia' : 'dúzias'} disponíveis`
+                      : `${maximoEstoque} ${maximoEstoque === 1 ? 'unidade disponível' : 'unidades disponíveis'}`;
                   return (
                     <article
                       key={item.id}
-                      className="rounded-xs border border-[#3a2c1d] bg-[#120d09]/80 p-2.5"
+                      className={clsx(
+                        'rounded-xs border bg-[#120d09]/80 p-2.5',
+                        passouDoEstoque ? 'border-[#7d2f2f]' : 'border-[#3a2c1d]'
+                      )}
                     >
                       <div className="flex items-start gap-2.5">
                         {item.imagem_url ? (
@@ -216,6 +239,9 @@ export const PainelDoCarrinho: React.FC<PainelDoCarrinhoProps> = ({
                             {valor(item.preco)} {ehProjetil ? `por dúzia de ${LOTE_PROJETEIS}` : 'por unidade'} ·{' '}
                             {item.peso || 0} kg
                           </span>
+                          {estoqueDisponivel !== null && (
+                            <span className="mt-0.5 block font-serif text-[10px] text-[#8c6b41]">Estoque: {estoqueDisponivel}</span>
+                          )}
                         </div>
 
                         <button
@@ -229,13 +255,43 @@ export const PainelDoCarrinho: React.FC<PainelDoCarrinhoProps> = ({
                         </button>
                       </div>
 
+                      {passouDoEstoque && (
+                        <div role="alert" className="mt-2 rounded-xs border border-[#7d2f2f] bg-[#1b0f0f] p-2 font-serif text-[11px] text-[#f0c0c0]">
+                          A quantidade no carrinho supera o estoque atual ({estoqueDisponivel}).{' '}
+                          {maximoEstoque !== null && maximoEstoque > 0
+                            ? `Ajuste para no máximo ${maximoEstoque} unidades para continuar.`
+                            : 'Remova esta mercadoria esgotada do carrinho para continuar.'}
+                          {maximoEstoque !== null && maximoEstoque > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => alterarQuantidade(item, maximoEstoque)}
+                              title={`Ajustar ${item.nome} ao máximo disponível: ${maximoEstoque} unidades`}
+                              aria-label={`Ajustar quantidade de ${item.nome} ao máximo disponível: ${maximoEstoque} unidades`}
+                              className="ml-1 font-cinzel font-bold text-[#f2dfa8] underline decoration-[#8c6b41] underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d1a85a]"
+                            >
+                              Ajustar quantidade
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => removerItem(item)}
+                              title={`Remover ${item.nome} esgotado do carrinho`}
+                              aria-label={`Remover ${item.nome} esgotado do carrinho para continuar`}
+                              className="ml-1 font-cinzel font-bold text-[#f2dfa8] underline decoration-[#8c6b41] underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d1a85a]"
+                            >
+                              Remover do carrinho
+                            </button>
+                          )}
+                        </div>
+                      )}
+
                       <div className="mt-2 flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => alterarQuantidade(item, linha.quantidade - passo)}
-                          disabled={linha.quantidade <= minimo}
-                          aria-label={`Diminuir a quantidade de ${item.nome}`}
-                          title={ehProjetil ? `Uma dúzia a menos (${LOTE_PROJETEIS})` : 'Uma unidade a menos'}
+                          disabled={linha.quantidade <= minimo || maximoEstoque === 0}
+                          aria-label={maximoEstoque === 0 ? `${item.nome} está esgotado; não é possível alterar a quantidade` : linha.quantidade <= minimo ? `Quantidade mínima de ${item.nome} atingida` : `Diminuir a quantidade de ${item.nome}`}
+                          title={maximoEstoque === 0 ? 'Mercadoria esgotada; remova-a do carrinho' : linha.quantidade <= minimo ? 'A quantidade mínima já foi atingida' : ehProjetil ? `Uma dúzia a menos (${LOTE_PROJETEIS})` : 'Uma unidade a menos'}
                           className={botaoQuadrado}
                         >
                           <Minus size={12} />
@@ -245,19 +301,22 @@ export const PainelDoCarrinho: React.FC<PainelDoCarrinhoProps> = ({
                           type="number"
                           inputMode="numeric"
                           min={minimo}
+                          max={maximoEstoque ?? undefined}
                           step={passo}
                           value={linha.quantidade}
                           onChange={(event) => alterarQuantidade(item, Number(event.target.value))}
-                          aria-label={`Quantidade de ${item.nome}`}
-                          className="h-7 w-16 rounded-xs border border-[#5a4225] bg-[#090705] px-1.5 text-center font-mono text-xs text-[#e6ddc5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d1a85a]"
+                          disabled={maximoEstoque === 0}
+                          title={maximoEstoque === 0 ? 'Mercadoria esgotada; remova-a do carrinho' : 'Quantidade de mercadorias'}
+                          aria-label={maximoEstoque === 0 ? `${item.nome} está esgotado; quantidade indisponível` : `Quantidade de ${item.nome}`}
+                          className="h-7 w-16 rounded-xs border border-[#5a4225] bg-[#090705] px-1.5 text-center font-mono text-xs text-[#e6ddc5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d1a85a] disabled:cursor-not-allowed disabled:opacity-50"
                         />
 
                         <button
                           type="button"
                           onClick={() => alterarQuantidade(item, linha.quantidade + passo)}
-                          disabled={ehProjetil && linha.quantidade >= MAX_UNIDADES_PROJETEIS}
-                          aria-label={`Aumentar a quantidade de ${item.nome}`}
-                          title={ehProjetil ? `Uma dúzia a mais (máximo de ${MAX_UNIDADES_PROJETEIS})` : 'Uma unidade a mais'}
+                          disabled={maximoEstoque === 0 || (tetoQuantidade !== null && linha.quantidade >= tetoQuantidade)}
+                          aria-label={maximoEstoque === 0 ? `${item.nome} está esgotado; não é possível aumentar a quantidade` : tetoQuantidade !== null && linha.quantidade >= tetoQuantidade ? `Limite disponível de ${item.nome} atingido` : `Aumentar a quantidade de ${item.nome}`}
+                          title={maximoEstoque === 0 ? 'Mercadoria esgotada; remova-a do carrinho' : tetoQuantidade !== null && linha.quantidade >= tetoQuantidade ? `Máximo disponível: ${tetoQuantidade} unidades` : ehProjetil ? `Uma dúzia a mais (máximo de ${MAX_UNIDADES_PROJETEIS})` : 'Uma unidade a mais'}
                           className={botaoQuadrado}
                         >
                           <Plus size={12} />
@@ -331,23 +390,37 @@ export const PainelDoCarrinho: React.FC<PainelDoCarrinhoProps> = ({
                     height={34}
                     icon={<Coins size={13} />}
                     disabled={!podeFinalizar}
+                    title={processando ? 'Compra em processamento' : !podeFinalizar ? motivoBloqueioFinalizacao : 'Confirmar compra'}
+                    aria-label={processando ? 'Compra em processamento' : !podeFinalizar ? motivoBloqueioFinalizacao : 'Confirmar compra'}
                     onClick={() => void finalizar()}
                   >
                     {processando ? 'Comprando…' : `Confirmar por ${valor(total)} moedas?`}
                   </GothicButton>
-                  <ToolbarButton disabled={processando} onClick={() => setConfirmando(false)}>
+                  <ToolbarButton
+                    disabled={processando}
+                    title={processando ? 'Aguarde a compra em processamento' : 'Cancelar a confirmação'}
+                    aria-label={processando ? 'Aguarde a compra em processamento' : 'Cancelar a confirmação'}
+                    onClick={() => setConfirmando(false)}
+                  >
                     Cancelar
                   </ToolbarButton>
                 </>
               ) : (
                 <>
-                  <ToolbarButton disabled={itens.length === 0 || processando} onClick={esvaziar}>
+                  <ToolbarButton
+                    disabled={itens.length === 0 || processando}
+                    title={processando ? 'Aguarde a compra em processamento' : itens.length === 0 ? 'Carrinho vazio' : 'Esvaziar o carrinho'}
+                    aria-label={processando ? 'Aguarde a compra em processamento' : itens.length === 0 ? 'Carrinho vazio' : 'Esvaziar o carrinho'}
+                    onClick={esvaziar}
+                  >
                     Esvaziar
                   </ToolbarButton>
                   <ToolbarButton
                     variant="primary"
                     icon={<ShoppingCart size={14} />}
                     disabled={!podeFinalizar}
+                    title={!podeFinalizar ? motivoBloqueioFinalizacao : 'Finalizar compra'}
+                    aria-label={!podeFinalizar ? motivoBloqueioFinalizacao : 'Finalizar compra'}
                     onClick={() => void finalizar()}
                   >
                     Finalizar compra

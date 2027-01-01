@@ -1,9 +1,9 @@
 import React from 'react';
-import { Lock, Coins, ShoppingCart } from 'lucide-react';
+import { Lock, Coins, PackageX, ShoppingCart } from 'lucide-react';
 import { GothicButton } from '../GothicButton';
 import { MolduraDeItem } from '../MolduraDeItem';
 import { BotaoCompartilharMercadoria } from './BotaoCompartilharMercadoria';
-import { LOTE_PROJETEIS } from '../../services/mercadoService';
+import { estaEsgotado, LOTE_PROJETEIS, maximoDeCompra } from '../../services/mercadoService';
 import type { MercadoItem } from '../../types';
 
 interface LinhaDeItemDoMercadoProps {
@@ -41,14 +41,19 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
   const ehBumerangue = item.categoria === 'mercado_ld' && (item.subcategoria === 'Bumerangue' || item.tipo === 'Bumerangue');
   const bloqueadoArcano = item.categoria?.startsWith('arcano_') && !temPermissaoArcano;
   const bloqueado = bloqueadoEpico || bloqueadoArcano;
+  const esgotado = !bloqueado && estaEsgotado(item);
+  const maximo = maximoDeCompra(item);
   const rotuloBloqueio = bloqueadoEpico ? 'Arsenal Épico Restrito' : 'Mercado Arcano Restrito';
+  const rotuloEsgotado = 'Mercadoria esgotada para este cliente';
+  const mostrarEstoque = !bloqueado && maximo !== null && !esgotado;
+  const estoqueVisivel = ehProjetil && maximo !== null ? `${maximo / LOTE_PROJETEIS} ${maximo / LOTE_PROJETEIS === 1 ? 'dúzia' : 'dúzias'} em estoque` : `${maximo} em estoque`;
 
   return (
     <div
       id={`card-item-${item.id}`}
       onMouseEnter={onPreloadDetalhes}
       className={`group relative rounded-xs p-1.5 flex flex-col sm:grid sm:grid-cols-12 items-stretch sm:items-center gap-1.5 ${
-        bloqueado ? 'opacity-60 cursor-not-allowed' : ''
+        bloqueado || esgotado ? 'opacity-60 cursor-not-allowed' : ''
       }`}
       style={{
         background: 'linear-gradient(180deg, #323b44 0%, #222930 15%, #151a1e 50%, #0d1013 85%, #07090b 100%)',
@@ -83,6 +88,11 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
             sobreposicao={bloqueado ? (
               <div role="img" aria-label={rotuloBloqueio} title={rotuloBloqueio} className="absolute inset-0 bg-black/85 z-40 rounded-xs flex items-center justify-center border border-[#3d4955]">
                 <Lock size={14} className="text-[#8c6b41]" aria-hidden="true" />
+              </div>
+            ) : esgotado ? (
+              <div role="img" aria-label={rotuloEsgotado} title={rotuloEsgotado} className="absolute inset-0 bg-black/85 z-40 rounded-xs flex flex-col items-center justify-center gap-0.5 border border-[#3d4955]">
+                <PackageX size={14} className="text-[#8c6b41]" aria-hidden="true" />
+                <span className="font-cinzel text-[7px] font-bold uppercase tracking-wide text-[#c5a059]">Esgotado</span>
               </div>
             ) : undefined}
           />
@@ -125,11 +135,11 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
             {/* Nome & Subtítulo */}
             <div className="min-w-0 flex-1 sm:col-span-5 md:col-span-4 pr-1 sm:pr-2 overflow-hidden">
               <h4
-                onClick={() => !bloqueado && onAbrirDetalhes(item)}
-                className={`font-cinzel text-xs sm:text-[13px] font-bold tracking-wider truncate cursor-pointer transition-colors ${
-                  bloqueado
-                    ? 'text-[#5a4228]'
-                    : 'text-[#f2dfa8] hover:text-[#fff5db]'
+                onClick={() => !bloqueado && !esgotado && onAbrirDetalhes(item)}
+                className={`font-cinzel text-xs sm:text-[13px] font-bold tracking-wider truncate transition-colors ${
+                  bloqueado || esgotado
+                    ? 'cursor-not-allowed text-[#5a4228]'
+                    : 'cursor-pointer text-[#f2dfa8] hover:text-[#fff5db]'
                 }`}
                 style={{
                   textShadow: '0 1px 2px rgba(0, 0, 0, 0.9)',
@@ -147,6 +157,14 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
                   </>
                 )}
               </div>
+              {esgotado && (
+                <span className="mt-1 inline-flex items-center gap-1 rounded border border-[#5a4225] bg-black/40 px-1.5 py-0.5 font-cinzel text-[9px] font-bold uppercase tracking-wide text-[#c5a059]" role="status">
+                  <PackageX size={10} aria-hidden="true" /> Esgotado
+                </span>
+              )}
+              {mostrarEstoque && (
+                <span className="mt-1 block font-serif text-[10px] text-[#8c6b41]">{estoqueVisivel}</span>
+              )}
             </div>
 
             {/* Preço */}
@@ -213,9 +231,9 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
                 onAbrirInfo(item);
               }
             }}
-            disabled={bloqueado}
+            disabled={bloqueado || esgotado}
             className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-              bloqueado
+              bloqueado || esgotado
                 ? 'opacity-50 cursor-not-allowed'
                 : 'hover:scale-105 hover:brightness-125 cursor-pointer active:scale-95'
             }`}
@@ -224,8 +242,8 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
               border: '1px solid #4a5866',
               boxShadow: 'inset 0 1.5px 2px rgba(0,0,0,0.95), 0 1px 2px rgba(0,0,0,0.6)',
             }}
-            aria-label={bloqueado ? rotuloBloqueio : 'Ver informações completas do item'}
-            title={bloqueado ? rotuloBloqueio : 'Ver informações completas do item'}
+            aria-label={bloqueado ? rotuloBloqueio : esgotado ? rotuloEsgotado : 'Ver informações completas do item'}
+            title={bloqueado ? rotuloBloqueio : esgotado ? rotuloEsgotado : 'Ver informações completas do item'}
           >
             <span
               className="font-serif italic font-black text-xs sm:text-[13px] text-[#f59e0b] select-none leading-none pl-0.5"
@@ -241,15 +259,15 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
           <button
             id={`btn-carrinho-${item.id}`}
             type="button"
-            disabled={bloqueado}
+            disabled={bloqueado || esgotado}
             onClick={(e) => {
               e.stopPropagation();
-              if (!bloqueado) {
+              if (!bloqueado && !esgotado) {
                 onAdicionarAoCarrinho(item);
               }
             }}
             className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all ${
-              bloqueado
+              bloqueado || esgotado
                 ? 'opacity-50 cursor-not-allowed'
                 : 'hover:scale-105 hover:brightness-125 cursor-pointer active:scale-95'
             }`}
@@ -263,16 +281,20 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
             title={
               bloqueado
                 ? rotuloBloqueio
-                : noCarrinho
-                  ? `${item.nome} já está no carrinho — clique para atualizar a quantidade`
-                  : `Adicionar ${item.nome} ao carrinho`
+                : esgotado
+                  ? rotuloEsgotado
+                  : noCarrinho
+                    ? `${item.nome} já está no carrinho — clique para atualizar a quantidade`
+                    : `Adicionar ${item.nome} ao carrinho`
             }
             aria-label={
               bloqueado
                 ? rotuloBloqueio
-                : noCarrinho
-                  ? `${item.nome} já está no carrinho`
-                  : `Adicionar ${item.nome} ao carrinho`
+                : esgotado
+                  ? rotuloEsgotado
+                  : noCarrinho
+                    ? `${item.nome} já está no carrinho`
+                    : `Adicionar ${item.nome} ao carrinho`
             }
           >
             <ShoppingCart size={13} className={noCarrinho ? 'text-[#fde68a]' : 'text-[#c5a059]'} />
@@ -284,10 +306,10 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
         <div className="flex-1 sm:flex-initial sm:col-span-2 md:col-span-1 sm:pl-1 flex items-center justify-end">
           <GothicButton
             id={`btn-comprar-${item.id}`}
-            disabled={bloqueado}
+            disabled={bloqueado || esgotado}
             onClick={(e) => {
               e.stopPropagation();
-              if (!bloqueado) {
+              if (!bloqueado && !esgotado) {
                 onAbrirDetalhes(item);
               }
             }}
@@ -295,11 +317,11 @@ export const LinhaDeItemDoMercado: React.FC<LinhaDeItemDoMercadoProps> = ({
             size="xs"
             width="100%"
             height={30}
-            title={bloqueado ? rotuloBloqueio : 'Comprar Item'}
-            aria-label={bloqueado ? rotuloBloqueio : 'Comprar Item'}
-            icon={bloqueado ? <Lock size={11} /> : undefined}
+            title={bloqueado ? rotuloBloqueio : esgotado ? rotuloEsgotado : 'Comprar Item'}
+            aria-label={bloqueado ? rotuloBloqueio : esgotado ? rotuloEsgotado : 'Comprar Item'}
+            icon={bloqueado ? <Lock size={11} /> : esgotado ? <PackageX size={11} /> : undefined}
           >
-            {bloqueado ? '' : 'COMPRAR'}
+            {bloqueado || esgotado ? (esgotado && !bloqueado ? 'ESGOTADO' : '') : 'COMPRAR'}
           </GothicButton>
         </div>
       </div>

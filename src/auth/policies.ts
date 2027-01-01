@@ -16,6 +16,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * |----------------------------|----------------------------------------------------------------------------------------|
  * | canAccessAdminPanel        | `EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')`                |
  * | canManageCatalog           | `role = 'admin'`                                                                       |
+ * | canManageMarketStock       | `role IN ('admin','mestre')` (a RPC limita o Mestre ao próprio cliente)                |
  * | canManageSpellVisibility   | `role IN ('admin','mestre')`                                                           |
  * | canManageLibrary           | `role = 'admin'`                                                                       |
  * | canAccessEpicMarket        | `role IN ('admin','mestre') OR ficha.identidade.acesso_mercado_epico`                  |
@@ -39,6 +40,12 @@ export const policies = {
 
   /** Catálogo global do sistema (mercadorias do Mercado e magias do Grimório), exclusivo do administrador da plataforma. */
   canManageCatalog: isAdmin,
+
+  /**
+   * Estoque do Mercado: o Mestre cuida da prateleira do próprio cliente e o
+   * Administrador da plataforma, de qualquer cliente. Quem decide de fato é a RPC.
+   */
+  canManageMarketStock: (session: Session | null): boolean => isAdmin(session) || isMestre(session),
 
   /** Ver e alternar as magias ocultas dos jogadores. */
   canManageSpellVisibility: (session: Session | null): boolean => isAdmin(session) || isMestre(session),

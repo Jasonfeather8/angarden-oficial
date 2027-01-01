@@ -13,6 +13,7 @@ export interface Authorization {
   can: {
     accessAdminPanel: boolean;
     manageCatalog: boolean;
+    manageMarketStock: boolean;
     manageSpellVisibility: boolean;
     manageLibrary: boolean;
     accessEpicMarket: (ficha?: FichaCompleta | null) => boolean;
@@ -39,6 +40,7 @@ export function useAuthorization(): Authorization {
       can: {
         accessAdminPanel: policies.canAccessAdminPanel(session),
         manageCatalog: policies.canManageCatalog(session),
+        manageMarketStock: policies.canManageMarketStock(session),
         manageSpellVisibility: policies.canManageSpellVisibility(session),
         manageLibrary: policies.canManageLibrary(session),
         accessEpicMarket: (ficha) => policies.canAccessEpicMarket(session, ficha),
