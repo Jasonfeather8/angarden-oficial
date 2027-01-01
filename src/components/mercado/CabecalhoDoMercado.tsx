@@ -1,6 +1,8 @@
 import React from 'react';
-import { User, Search, Coins, Hammer, ShoppingCart } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { User, Search, Coins, Hammer, ShoppingCart, Boxes } from 'lucide-react';
 import { GothicButton } from '../GothicButton';
+import { ROUTES } from '../../routes/paths';
 import type { FichaCompleta } from '../../types';
 
 interface CabecalhoDoMercadoProps {
@@ -9,6 +11,8 @@ interface CabecalhoDoMercadoProps {
   loadingFicha: boolean;
   saldoAtual: number;
   canManageCatalog: boolean;
+  /** O estoque do Mercado é gerido pelo Mestre do cliente e pelo Administrador. */
+  canManageMarketStock: boolean;
   /** O carrinho pertence ao catálogo: na área de Trocas o botão não aparece. */
   mostrarCarrinho: boolean;
   quantidadeNoCarrinho: number;
@@ -28,6 +32,7 @@ export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
   loadingFicha,
   saldoAtual,
   canManageCatalog,
+  canManageMarketStock,
   mostrarCarrinho,
   quantidadeNoCarrinho,
   onAbrirSelecaoComprador,
@@ -81,6 +86,19 @@ export const CabecalhoDoMercado: React.FC<CabecalhoDoMercadoProps> = ({
         </span>
       </div>
     </div>}
+
+    {/* Estoque do Mercado: o Mestre do cliente e o Administrador ajustam a prateleira */}
+    {canManageMarketStock && (
+      <Link
+        id="btn-estoque-do-mercado"
+        to={ROUTES.mercadoEstoque}
+        className="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 h-10 bg-[#120f0d]/95 hover:bg-[#1c140d] border border-[#5a4225] hover:border-[#c5a059] px-3 rounded-xs shadow-[0_2px_8px_rgba(0,0,0,0.8)] font-cinzel text-[10px] font-bold uppercase tracking-[0.12em] text-[#c6a66d] hover:text-[#f3dfaa] transition-all cursor-pointer"
+        title="Abrir o estoque do Mercado do seu cliente"
+      >
+        <Boxes size={14} className="text-[#c5a059] shrink-0" aria-hidden="true" />
+        <span className="whitespace-nowrap">Estoque</span>
+      </Link>
+    )}
 
     {/* Botão de Criar Mercadoria (Exclusivo para o Administrador) */}
     {canManageCatalog && (

@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import { CATEGORIAS_MERCADO_COMUM, SUBCATEGORIAS_POR_CATEGORIA } from './mercado/catalogoMercado';
 import { camposDaCategoriaComum } from './mercado/camposMercadoComum';
+import { ESTOQUE_INICIAL_PADRAO } from '../services/mercadoService';
 
 export interface ModalCriarMercadoriaProps {
   isOpen: boolean;
@@ -226,6 +227,10 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
   const [preco, setPreco] = useState('250');
   const [isEpico, setIsEpico] = useState(false);
 
+  // Estoque do Mercado: unidades por cliente e a marcação de peça única (sem reposição).
+  const [estoqueInicial, setEstoqueInicial] = useState(String(ESTOQUE_INICIAL_PADRAO));
+  const [isUnico, setIsUnico] = useState(false);
+
   // Campos específicos de Armaduras: Nome | Tipo | Peso | RD | Material | Peças | Efeito | Preço
   const [rdBase, setRdBase] = useState('8');
   const [pecas, setPecas] = useState(PECAS_POR_CATEGORIA_ARMADURA['Armaduras Leves']);
@@ -289,6 +294,10 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       setEfeito(itemParaEdicao.efeito || '');
       setInformacoes(itemParaEdicao.informacoes || itemParaEdicao.descricao || '');
       setIsEpico(Boolean(itemParaEdicao.is_epico));
+      setIsUnico(Boolean(itemParaEdicao.is_unico));
+      setEstoqueInicial(
+        String(itemParaEdicao.estoque_inicial ?? ESTOQUE_INICIAL_PADRAO),
+      );
       setIconeTipo(itemParaEdicao.icone_tipo || 'sword');
       setImagemUrl(itemParaEdicao.imagem_url || '');
       setAlcance(itemParaEdicao.alcance || '');
@@ -426,6 +435,8 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
       setSubcategoriaTalisma(SUBCATEGORIAS_TALISMAS[0].id);
       setSubcategoriaEscudo(SUBCATEGORIAS_ESCUDOS[0].id);
       setIsEpico(false);
+      setIsUnico(false);
+      setEstoqueInicial(String(ESTOQUE_INICIAL_PADRAO));
       setIconeTipo('sword');
     }
     setFormError(null);
@@ -494,6 +505,12 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
     const precoNum = Number(preco);
     if (isNaN(precoNum) || precoNum <= 0) {
       setFormError('Informe um preço válido em Moedas de ouro.');
+      return;
+    }
+
+    const estoqueNum = Math.trunc(Number(estoqueInicial));
+    if (!isUnico && (!Number.isFinite(estoqueNum) || estoqueNum < 0)) {
+      setFormError('Informe um estoque inicial válido: zero ou mais unidades.');
       return;
     }
 
@@ -596,6 +613,9 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
         id: idNovo,
         nome: nome.trim(),
         categoria: categoriaSelecionada,
+        // Peça única vale sempre 1 no banco; o gatilho de normalização confirma isso.
+        estoque_inicial: isUnico ? 1 : estoqueNum,
+        is_unico: isUnico,
         ...(isMercadoComum
           ? {
               ...camposComunsDoItem,
@@ -2050,6 +2070,52 @@ export const ModalCriarMercadoria: React.FC<ModalCriarMercadoriaProps> = ({
             </label>
           </div>
         )}
+
+        {/* ESTOQUE DO MERCADO (POR CLIENTE) */}
+        <div className="space-y-2 bg-[#100c08] border border-[#3d2a1c] p-3 rounded">
+          <div className="flex items-center justify-between">
+            <label className="text-[11px] font-cinzel uppercase tracking-wider text-[#c5a059] font-semibold flex items-center gap-1.5">
+              <Boxes size={13} />
+              Estoque do Mercado (por cliente)
+            </label>
+            <span className="text-[9px] text-stone-400 font-sans italic">Reposição automática a cada 3 dias</span>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+            <div className="space-y-1 sm:w-48">
+              <label className="text-[10px] uppercase font-cinzel tracking-wider text-[#a88d61] font-semibold block">
+                Estoque inicial *
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={isUnico ? '1' : estoqueInicial}
+                onChange={(e) => setEstoqueInicial(e.target.value)}
+                disabled={isUnico}
+                className="w-full bg-[#120d09] border border-[#3d2a1c] focus:border-[#c5a059] rounded px-2.5 py-1.5 text-xs text-[#e6ddc5] placeholder:text-stone-600 font-mono font-bold outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 px-1 pb-1.5">
+              <input
+                type="checkbox"
+                id="checkbox-item-unico"
+                checked={isUnico}
+                onChange={(e) => setIsUnico(e.target.checked)}
+                className="rounded border-[#5a4225] bg-[#1a120b] text-amber-500 focus:ring-0 cursor-pointer w-4 h-4"
+              />
+              <label htmlFor="checkbox-item-unico" className="text-[11px] text-[#f3ebd3] font-cinzel cursor-pointer flex items-center gap-1.5">
+                <Gem size={12} className={isUnico ? 'text-amber-400' : 'text-stone-500'} />
+                Peça única (uma só no cliente, sem reposição)
+              </label>
+            </div>
+          </div>
+
+          <p className="text-[10px] text-stone-500 italic">
+            * Cada cliente começa com este número de unidades na prateleira do Mercado. A mercadoria volta ao estoque inicial a cada 3 dias; peças únicas não voltam sozinhas e ficam marcadas com quem as levou.
+          </p>
+        </div>
 
         {/* FEEDBACK DE ERRO */}
         {formError && (

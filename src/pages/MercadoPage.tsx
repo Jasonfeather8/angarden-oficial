@@ -157,6 +157,7 @@ export const MercadoPage: React.FC = () => {
             loadingFicha={comprador.loadingFicha}
             saldoAtual={comprador.saldoAtual}
             canManageCatalog={canManageCatalog && modo !== 'trocas'}
+            canManageMarketStock={can.manageMarketStock && modo !== 'trocas'}
             mostrarCarrinho={modo !== 'trocas'}
             quantidadeNoCarrinho={itensDoCarrinho.length}
             onAbrirSelecaoComprador={modais.abrirSelecaoComprador}
