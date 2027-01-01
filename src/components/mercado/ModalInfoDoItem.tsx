@@ -1,11 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Download, ImageDown, Sparkles } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Download, Loader2 } from 'lucide-react';
 import { Modal } from '../Modal';
 import { ItemIconVisual } from '../ItemIconVisual';
-import { GothicButton } from '../GothicButton';
-import { MolduraGoticaDoItem } from './MolduraGoticaDoItem';
 import { paletaDoItem } from './temaDoItem';
-import { capturarSvgDoElemento, exportarArteOrnamentada, exportarCardDoItem } from '../../utils/exportarCardDoItem';
+import {
+  CARD_ALTURA,
+  CARD_LARGURA,
+  capturarSvgDoElemento,
+  desenharCardDoItem,
+  exportarTelaDoCard,
+} from '../../utils/cardDoItem';
 import type { MercadoItem } from '../../types';
 
 export interface ModalInfoDoItemProps {
@@ -15,100 +19,127 @@ export interface ModalInfoDoItemProps {
 }
 
 /**
- * Vitrine da mercadoria: a arte dentro da moldura gótica do tema, com o nome
- * gravado na placa da base. É somente leitura — nada aqui compra, edita ou
- * equipa, e nenhum atributo entra na tela.
+ * Vitrine da mercadoria: só o card — moldura, arte e nome. O card é desenhado
+ * uma única vez e é essa mesma tela que a exportação baixa, então o arquivo sai
+ * igual ao que está à vista. Nada aqui compra, edita ou equipa, e nenhum
+ * atributo entra na tela.
  */
 export const ModalInfoDoItem: React.FC<ModalInfoDoItemProps> = ({ isOpen, onClose, item }) => {
-  const palcoRef = useRef<HTMLDivElement>(null);
-  const [exportando, setExportando] = useState<'card' | 'arte' | null>(null);
+  const telaRef = useRef<HTMLCanvasElement>(null);
+  const iconeRef = useRef<HTMLDivElement>(null);
+  const [pronto, setPronto] = useState(false);
+  const [semArte, setSemArte] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
 
+  const itemId = item?.id ?? null;
+
   useEffect(() => {
+    const tela = telaRef.current;
+    if (!isOpen || !item || !tela) return undefined;
+    let ativo = true;
+    setPronto(false);
+    setSemArte(false);
     setAviso(null);
-    setExportando(null);
-  }, [item?.id]);
+
+    desenharCardDoItem(tela, {
+      nome: item.nome,
+      paleta: paletaDoItem(item),
+      imagemUrl: item.imagem_url,
+      // O ícone da tela entra como reserva: sem ele, um item sem arte (ou com a
+      // arte ilegível) sairia só com a runa gravada no palco.
+      svgDoIcone: capturarSvgDoElemento(iconeRef.current),
+    })
+      .then((usouArte) => {
+        if (!ativo) return;
+        setSemArte(!usouArte);
+        setPronto(true);
+      })
+      .catch((erro: unknown) => {
+        if (!ativo) return;
+        setAviso(erro instanceof Error ? erro.message : 'Não foi possível preparar o card.');
+        setPronto(true);
+      });
+
+    return () => {
+      ativo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, itemId]);
+
+  const exportar = useCallback(async () => {
+    const tela = telaRef.current;
+    if (!tela || !item || !pronto || exportando) return;
+    setExportando(true);
+    setAviso(null);
+    try {
+      const arquivo = await exportarTelaDoCard(tela, item.nome);
+      setAviso(`Arquivo salvo: ${arquivo}`);
+    } catch (erro) {
+      setAviso(erro instanceof Error ? erro.message : 'Não foi possível gerar o arquivo do card.');
+    } finally {
+      setExportando(false);
+    }
+  }, [exportando, item, pronto]);
 
   if (!item) return null;
 
   const paleta = paletaDoItem(item);
 
-  const exportar = async (formato: 'card' | 'arte') => {
-    if (exportando) return;
-    setExportando(formato);
-    setAviso(null);
-    try {
-      const arte = {
-        nome: item.nome,
-        paleta,
-        imagemUrl: item.imagem_url,
-        // O ícone da tela entra como reserva: sem ele, um item sem arte (ou com a
-        // arte ilegível) sairia só com a runa gravada no palco.
-        svgDoIcone: capturarSvgDoElemento(palcoRef.current),
-      };
-      const resultado = formato === 'card' ? await exportarCardDoItem(arte) : await exportarArteOrnamentada(arte);
-      setAviso(
-        resultado.semArte
-          ? 'O item não trouxe arte legível: o arquivo saiu com o símbolo do sistema.'
-          : `Arquivo salvo: ${resultado.arquivo}`
-      );
-    } catch (erro) {
-      setAviso(erro instanceof Error ? erro.message : 'Não foi possível gerar o arquivo.');
-    } finally {
-      setExportando(null);
-    }
-  };
-
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      maxWidth="max-w-[420px]"
-      title="Vitrine da Mercadoria"
-      subtitle={paleta.rotuloSecao}
-    >
-      <div id="modal-info-do-item" className="space-y-5 text-[#dcd1ba]">
-        <MolduraGoticaDoItem paleta={paleta} nome={item.nome}>
-          <div ref={palcoRef} className="flex h-full w-full items-center justify-center">
-            <ItemIconVisual
-              type={item.icone_tipo}
-              imageUrl={item.imagem_url}
-              className="h-full w-full object-cover"
-            />
-          </div>
-        </MolduraGoticaDoItem>
-
-        <div className="flex flex-col gap-2">
-          <GothicButton
-            id="btn-exportar-card-do-item"
-            variant="primary"
-            size="sm"
-            width="100%"
-            icon={exportando === 'card' ? <Sparkles size={13} className="animate-spin" /> : <Download size={13} />}
-            onClick={() => { void exportar('card'); }}
-            disabled={Boolean(exportando)}
-            title="Exportar o card com a arte e o nome do item"
-          >
-            {exportando === 'card' ? 'Gerando…' : 'Exportar card'}
-          </GothicButton>
-
-          <GothicButton
-            id="btn-baixar-arte-do-item"
-            variant="secondary"
-            size="sm"
-            width="100%"
-            icon={<ImageDown size={13} />}
-            onClick={() => { void exportar('arte'); }}
-            disabled={Boolean(exportando)}
-            title="Baixar só a arte com os ornamentos, sem o nome"
-          >
-            {exportando === 'arte' ? 'Gerando…' : 'Baixar imagem'}
-          </GothicButton>
+    <Modal isOpen={isOpen} onClose={onClose} maxWidth="max-w-[380px]" showHeader={false}>
+      <div id="modal-info-do-item" className="flex flex-col items-center gap-5 px-1 pb-1 pt-7">
+        {/* Fora da tela de propósito: é só a fonte do ícone que entra no card
+            quando o item não tem arte legível. */}
+        <div ref={iconeRef} aria-hidden="true" className="hidden">
+          <ItemIconVisual type={item.icone_tipo} className="h-16 w-16" />
         </div>
 
-        {aviso && (
-          <p role="status" aria-live="polite" className="text-center text-[11px] font-serif text-amber-300/90">
-            {aviso}
+        <div className="relative w-full max-w-[300px]">
+          <canvas
+            ref={telaRef}
+            width={CARD_LARGURA}
+            height={CARD_ALTURA}
+            role="img"
+            aria-label={`Card de ${item.nome}`}
+            className={`block h-auto w-full rounded-[3px] transition-opacity duration-300 ${
+              pronto ? 'opacity-100' : 'opacity-0'
+            }`}
+            style={{ boxShadow: '0 20px 46px rgba(0, 0, 0, 0.9)' }}
+          />
+          {!pronto && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <Loader2 size={22} className="animate-spin text-[#a88d61]" />
+            </div>
+          )}
+        </div>
+
+        <button
+          id="btn-exportar-card-do-item"
+          type="button"
+          onClick={() => { void exportar(); }}
+          disabled={!pronto || exportando}
+          title="Exportar card"
+          aria-label="Exportar card"
+          className="group relative flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[transform,filter] duration-200 hover:brightness-125 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:brightness-100 disabled:active:scale-100"
+          style={{
+            border: `1.5px solid ${paleta.placaBorda}`,
+            background: `radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.12) 0%, ${paleta.placaFundo} 62%)`,
+            color: paleta.titulo,
+            boxShadow: '0 10px 22px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+          }}
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[3px] rounded-full"
+            style={{ border: `1px solid ${paleta.filete}`, opacity: 0.32 }}
+          />
+          {exportando ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
+        </button>
+
+        {(aviso || semArte) && (
+          <p role="status" aria-live="polite" className="max-w-[300px] text-center text-[11px] font-serif text-[#a88d61]">
+            {aviso ?? 'O item não trouxe arte legível: o card saiu com o símbolo do sistema.'}
           </p>
         )}
       </div>

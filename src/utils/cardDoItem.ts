@@ -1,0 +1,593 @@
+import type { PaletaDoItem } from '../components/mercado/temaDoItem';
+import { normalizarBusca } from './normalizarBusca';
+
+export interface ArteDoCard {
+  nome: string;
+  paleta: PaletaDoItem;
+  /** Arte do item no Storage. Sem ela, o card desenha o ícone do sistema. */
+  imagemUrl?: string;
+  /** SVG do ícone do sistema já serializado (ver `capturarSvgDoElemento`). */
+  svgDoIcone?: string;
+}
+
+/** Card de vitrine: retrato curto, medida boa para imprimir e compartilhar. */
+export const CARD_LARGURA = 1000;
+export const CARD_ALTURA = 1120;
+
+/** Moldura: afastamento das bordas e chanfro dos cantos. */
+const MOLDURA_MARGEM = 34;
+const MOLDURA_CORTE = 26;
+/** Janela da arte: quadrado centralizado acima da faixa do nome. */
+const ARTE_LADO = 700;
+const ARTE_TOPO = 132;
+/** Faixa do nome: onde a primeira linha começa e a largura máxima do texto. */
+const NOME_TOPO = ARTE_TOPO + ARTE_LADO + 68;
+const NOME_LARGURA = 720;
+
+const FONTE_TITULO = 'Cinzel, serif';
+const FONTE_TEXTO = 'EB Garamond, serif';
+
+/** Espiral rúnica gravada no fundo das ranhuras (mesma de `MolduraDeItem`). */
+const RUNA =
+  'M 50 20 C 30 20 20 35 20 50 C 20 70 35 80 50 80 C 68 80 78 66 78 50 C 78 36 68 28 54 28 C 42 28 34 36 34 48 C 34 58 42 64 52 64 C 60 64 64 58 64 52 C 64 46 58 44 52 44';
+
+const aguardarFontes = async () => {
+  try {
+    if (!document.fonts) return;
+    await document.fonts.ready;
+    await Promise.all([
+      document.fonts.load(`700 80px ${FONTE_TITULO}`),
+      document.fonts.load(`400 40px ${FONTE_TEXTO}`),
+    ]);
+  } catch {
+    // Sem a fonte oficial o desenho segue com a serifada do sistema.
+  }
+};
+
+interface ImagemCarregada {
+  imagem: HTMLImageElement;
+  /** Endereço temporário do blob, liberado depois do desenho. */
+  endereco?: string;
+}
+
+const carregarImagem = async (url?: string): Promise<ImagemCarregada | null> => {
+  if (!url) return null;
+  try {
+    const resposta = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    if (!resposta.ok) return null;
+    const blob = await resposta.blob();
+    const endereco = URL.createObjectURL(blob);
+    const imagem = await new Promise<HTMLImageElement>((resolver, rejeitar) => {
+      const elemento = new Image();
+      elemento.onload = () => resolver(elemento);
+      elemento.onerror = () => rejeitar(new Error('arte ilegível'));
+      elemento.src = endereco;
+    });
+    return { imagem, endereco };
+  } catch {
+    // CORS, rede ou arquivo ausente: o card sai com o símbolo do sistema.
+    return null;
+  }
+};
+
+const carregarIcone = async (svg?: string): Promise<ImagemCarregada | null> => {
+  const markup = String(svg || '').trim();
+  if (!markup.startsWith('<svg')) return null;
+  return carregarImagem(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`);
+};
+
+/**
+ * Serializa o ícone do sistema que está na tela para desenhar no card quando o
+ * item não tem arte. O `width`/`height` do viewBox precisa entrar na cópia: fora
+ * do documento o SVG sem medida vira 300x150 e a figura sai deformada.
+ */
+export function capturarSvgDoElemento(elemento: Element | null | undefined): string | undefined {
+  const svg = elemento instanceof SVGElement ? elemento : elemento?.querySelector('svg');
+  if (!svg) return undefined;
+  const copia = svg.cloneNode(true) as SVGElement;
+  const viewBox = (copia.getAttribute('viewBox') || '0 0 64 64').split(/[\s,]+/).map(Number);
+  if (!copia.getAttribute('width')) copia.setAttribute('width', String(viewBox[2] || 64));
+  if (!copia.getAttribute('height')) copia.setAttribute('height', String(viewBox[3] || 64));
+  if (!copia.getAttribute('xmlns')) copia.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  copia.removeAttribute('class');
+  // `currentColor` não existe fora do documento: sem a cor explícita o traço vira preto.
+  copia.setAttribute('style', 'color:#e6ddc5');
+  return new XMLSerializer().serializeToString(copia);
+}
+
+const caminhoArredondado = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  largura: number,
+  altura: number,
+  raio: number
+) => {
+  const r = Math.max(0, Math.min(raio, largura / 2, altura / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + largura, y, x + largura, y + altura, r);
+  ctx.arcTo(x + largura, y + altura, x, y + altura, r);
+  ctx.arcTo(x, y + altura, x, y, r);
+  ctx.arcTo(x, y, x + largura, y, r);
+  ctx.closePath();
+};
+
+const caminhoChanfrado = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  largura: number,
+  altura: number,
+  corte: number
+) => {
+  ctx.beginPath();
+  ctx.moveTo(x + corte, y);
+  ctx.lineTo(x + largura - corte, y);
+  ctx.lineTo(x + largura, y + corte);
+  ctx.lineTo(x + largura, y + altura - corte);
+  ctx.lineTo(x + largura - corte, y + altura);
+  ctx.lineTo(x + corte, y + altura);
+  ctx.lineTo(x, y + altura - corte);
+  ctx.lineTo(x, y + corte);
+  ctx.closePath();
+};
+
+const caminhoLosango = (ctx: CanvasRenderingContext2D, cx: number, cy: number, raio: number) => {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - raio);
+  ctx.lineTo(cx + raio, cy);
+  ctx.lineTo(cx, cy + raio);
+  ctx.lineTo(cx - raio, cy);
+  ctx.closePath();
+};
+
+const desenharLosango = (
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  raio: number,
+  cor: string
+) => {
+  caminhoLosango(ctx, cx, cy, raio);
+  ctx.fillStyle = cor;
+  ctx.fill();
+};
+
+const medirEspacado = (ctx: CanvasRenderingContext2D, texto: string, espaco: number): number => {
+  let largura = 0;
+  for (const caractere of texto) largura += ctx.measureText(caractere).width + espaco;
+  return Math.max(0, largura - espaco);
+};
+
+const desenharEspacado = (
+  ctx: CanvasRenderingContext2D,
+  texto: string,
+  centroX: number,
+  baseY: number,
+  espaco: number
+) => {
+  let x = centroX - medirEspacado(ctx, texto, espaco) / 2;
+  for (const caractere of texto) {
+    ctx.fillText(caractere, x, baseY);
+    x += ctx.measureText(caractere).width + espaco;
+  }
+};
+
+const quebrarLinhas = (
+  ctx: CanvasRenderingContext2D,
+  texto: string,
+  larguraMaxima: number,
+  espaco: number
+): string[] => {
+  const palavras = texto.split(/\s+/).filter(Boolean);
+  const linhas: string[] = [];
+  let atual = '';
+  for (const palavra of palavras) {
+    const teste = atual ? `${atual} ${palavra}` : palavra;
+    if (atual && medirEspacado(ctx, teste, espaco) > larguraMaxima) {
+      linhas.push(atual);
+      atual = palavra;
+    } else {
+      atual = teste;
+    }
+  }
+  if (atual) linhas.push(atual);
+  return linhas.length ? linhas : [''];
+};
+
+/**
+ * Nome em uma linha sempre que possível: o corpo cai até caber e, só quando o
+ * nome é longo demais, ele se divide em duas linhas.
+ */
+const ajustarNome = (ctx: CanvasRenderingContext2D, nome: string, larguraMaxima: number) => {
+  const espaco = 7;
+  const maiusculo = nome.toUpperCase();
+  for (let tamanho = 46; tamanho >= 24; tamanho -= 2) {
+    ctx.font = `700 ${tamanho}px ${FONTE_TITULO}`;
+    if (medirEspacado(ctx, maiusculo, espaco) <= larguraMaxima) return { tamanho, espaco, linhas: [maiusculo] };
+  }
+  for (let tamanho = 34; tamanho >= 22; tamanho -= 2) {
+    ctx.font = `700 ${tamanho}px ${FONTE_TITULO}`;
+    const linhas = quebrarLinhas(ctx, maiusculo, larguraMaxima, espaco);
+    if (linhas.length <= 2) return { tamanho, espaco, linhas };
+  }
+  ctx.font = `700 22px ${FONTE_TITULO}`;
+  return { tamanho: 22, espaco, linhas: quebrarLinhas(ctx, maiusculo, larguraMaxima, espaco).slice(0, 2) };
+};
+
+const desenharFundo = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, largura: number, altura: number) => {
+  const gradiente = ctx.createLinearGradient(0, 0, largura * 0.4, altura);
+  gradiente.addColorStop(0, paleta.fundoAlto);
+  gradiente.addColorStop(0.55, paleta.fundoBaixo);
+  gradiente.addColorStop(1, '#05070a');
+  ctx.fillStyle = gradiente;
+  ctx.fillRect(0, 0, largura, altura);
+
+  // Metal escovado: hairlines horizontais, como as placas do catálogo.
+  ctx.save();
+  ctx.globalAlpha = 0.1;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 1;
+  for (let y = 0; y < altura; y += 6) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(largura, y + 0.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const centroY = ARTE_TOPO + ARTE_LADO / 2;
+  const luz = ctx.createRadialGradient(largura / 2, centroY, 0, largura / 2, centroY, largura * 0.95);
+  luz.addColorStop(0, paleta.halo);
+  luz.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = luz;
+  ctx.fillRect(0, 0, largura, altura);
+
+  if (paleta.haloSecundario) {
+    const luzSecundaria = ctx.createRadialGradient(
+      largura * 0.86,
+      altura * 0.76,
+      0,
+      largura * 0.86,
+      altura * 0.76,
+      largura * 0.6
+    );
+    luzSecundaria.addColorStop(0, paleta.haloSecundario);
+    luzSecundaria.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = luzSecundaria;
+    ctx.fillRect(0, 0, largura, altura);
+  }
+
+  // Vinheta: fecha as bordas e concentra o olhar no centro.
+  const vinheta = ctx.createRadialGradient(
+    largura / 2,
+    altura / 2,
+    Math.min(largura, altura) * 0.3,
+    largura / 2,
+    altura / 2,
+    Math.max(largura, altura) * 0.72
+  );
+  vinheta.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vinheta.addColorStop(1, 'rgba(0, 0, 0, 0.72)');
+  ctx.fillStyle = vinheta;
+  ctx.fillRect(0, 0, largura, altura);
+};
+
+const gradienteDoMetal = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, largura: number, altura: number) => {
+  const gradiente = ctx.createLinearGradient(0, 0, largura, altura);
+  gradiente.addColorStop(0, paleta.metalClaro);
+  gradiente.addColorStop(0.24, paleta.metalMedio);
+  gradiente.addColorStop(0.5, paleta.metalEscuro);
+  gradiente.addColorStop(0.76, paleta.metalMedio);
+  gradiente.addColorStop(1, paleta.metalClaro);
+  return gradiente;
+};
+
+/** Filete com losango ao centro: o ornamento que separa a arte do nome. */
+const desenharFilete = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, centroX: number, y: number, largura: number) => {
+  const metade = largura / 2;
+  const vao = 26;
+  ctx.save();
+  ctx.strokeStyle = paleta.filete;
+  ctx.lineWidth = 1.4;
+  ctx.globalAlpha = 0.75;
+  ctx.beginPath();
+  ctx.moveTo(centroX - metade, y);
+  ctx.lineTo(centroX - vao, y);
+  ctx.moveTo(centroX + vao, y);
+  ctx.lineTo(centroX + metade, y);
+  ctx.stroke();
+  ctx.restore();
+  desenharLosango(ctx, centroX, y, 6.5, paleta.acento);
+  ctx.save();
+  ctx.globalAlpha = 0.7;
+  desenharLosango(ctx, centroX - vao, y, 3.2, paleta.filete);
+  desenharLosango(ctx, centroX + vao, y, 3.2, paleta.filete);
+  ctx.restore();
+};
+
+/** Moldura fina, chanfrada, com gema nos cantos — o quadro do card. */
+const desenharMoldura = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, largura: number, altura: number) => {
+  const m = MOLDURA_MARGEM;
+  const corte = MOLDURA_CORTE;
+  const metal = gradienteDoMetal(ctx, paleta, largura, altura);
+
+  ctx.save();
+  // Sombra de contato e halo: a moldura se descola do fundo.
+  ctx.globalAlpha = 0.3;
+  ctx.strokeStyle = paleta.acento;
+  ctx.lineWidth = 12;
+  caminhoChanfrado(ctx, m, m, largura - 2 * m, altura - 2 * m, corte);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.lineWidth = 7;
+  caminhoChanfrado(ctx, m, m, largura - 2 * m, altura - 2 * m, corte);
+  ctx.stroke();
+
+  // Filete de metal
+  ctx.strokeStyle = metal;
+  ctx.lineWidth = 3.2;
+  caminhoChanfrado(ctx, m, m, largura - 2 * m, altura - 2 * m, corte);
+  ctx.stroke();
+  ctx.restore();
+
+  // Linha interna delicada, paralela ao metal
+  const mi = m + 17;
+  ctx.save();
+  ctx.globalAlpha = 0.45;
+  ctx.strokeStyle = paleta.filete;
+  ctx.lineWidth = 1.1;
+  caminhoChanfrado(ctx, mi, mi, largura - 2 * mi, altura - 2 * mi, Math.max(6, corte - 9));
+  ctx.stroke();
+  ctx.restore();
+
+  // Gemas sobre o chanfro dos quatro cantos
+  const cantos: [number, number][] = [
+    [m + corte / 2, m + corte / 2],
+    [largura - m - corte / 2, m + corte / 2],
+    [m + corte / 2, altura - m - corte / 2],
+    [largura - m - corte / 2, altura - m - corte / 2],
+  ];
+  cantos.forEach(([cx, cy]) => {
+    caminhoLosango(ctx, cx, cy, 9);
+    ctx.fillStyle = 'rgba(4, 6, 9, 0.9)';
+    ctx.fill();
+    caminhoLosango(ctx, cx, cy, 7.6);
+    ctx.strokeStyle = metal;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.save();
+    ctx.fillStyle = paleta.acento;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+};
+
+const desenharRuna = (ctx: CanvasRenderingContext2D, paleta: PaletaDoItem, cx: number, cy: number, lado: number) => {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(lado / 100, lado / 100);
+  ctx.globalAlpha = 0.4;
+  ctx.strokeStyle = paleta.acento;
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.stroke(new Path2D(RUNA));
+  ctx.restore();
+};
+
+const desenharPalcoDaArte = (
+  ctx: CanvasRenderingContext2D,
+  paleta: PaletaDoItem,
+  arte: HTMLImageElement | null,
+  icone: HTMLImageElement | null,
+  x: number,
+  y: number,
+  lado: number
+): boolean => {
+  const cx = x + lado / 2;
+  const cy = y + lado / 2;
+
+  const luz = ctx.createRadialGradient(cx, cy, 0, cx, cy, lado * 0.9);
+  luz.addColorStop(0, paleta.halo);
+  luz.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = luz;
+  ctx.fillRect(x - lado * 0.4, y - lado * 0.4, lado * 1.8, lado * 1.8);
+
+  // Chapa afundada que recebe a arte
+  const chapa = ctx.createLinearGradient(x, y, x + lado, y + lado);
+  chapa.addColorStop(0, '#39434e');
+  chapa.addColorStop(0.55, '#1e252c');
+  chapa.addColorStop(1, '#0f1317');
+  caminhoArredondado(ctx, x - 9, y - 9, lado + 18, lado + 18, 8);
+  ctx.fillStyle = chapa;
+  ctx.fill();
+  ctx.strokeStyle = paleta.bordaExterna;
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  ctx.save();
+  ctx.globalAlpha = 0.7;
+  caminhoArredondado(ctx, x - 3, y - 3, lado + 6, lado + 6, 5);
+  ctx.strokeStyle = paleta.filete;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  caminhoArredondado(ctx, x, y, lado, lado, 3);
+  ctx.clip();
+  const fundo = ctx.createRadialGradient(cx, cy, 0, cx, cy, lado * 0.72);
+  fundo.addColorStop(0, '#2b343d');
+  fundo.addColorStop(1, '#0a0d11');
+  ctx.fillStyle = fundo;
+  ctx.fillRect(x, y, lado, lado);
+
+  let usouArte = false;
+  if (arte) {
+    const larguraArte = arte.naturalWidth || arte.width;
+    const alturaArte = arte.naturalHeight || arte.height;
+    if (larguraArte && alturaArte) {
+      const escala = Math.max(lado / larguraArte, lado / alturaArte);
+      const larguraFinal = larguraArte * escala;
+      const alturaFinal = alturaArte * escala;
+      ctx.drawImage(arte, x + (lado - larguraFinal) / 2, y + (lado - alturaFinal) / 2, larguraFinal, alturaFinal);
+      usouArte = true;
+    }
+  } else if (icone) {
+    const larguraIcone = icone.naturalWidth || icone.width;
+    const alturaIcone = icone.naturalHeight || icone.height;
+    const escala = Math.min((lado * 0.52) / larguraIcone, (lado * 0.52) / alturaIcone);
+    const larguraFinal = larguraIcone * escala;
+    const alturaFinal = alturaIcone * escala;
+    ctx.save();
+    ctx.shadowColor = paleta.acento;
+    ctx.shadowBlur = 26;
+    ctx.drawImage(icone, cx - larguraFinal / 2, cy - alturaFinal / 2, larguraFinal, alturaFinal);
+    ctx.restore();
+  } else {
+    desenharRuna(ctx, paleta, cx, cy, lado * 0.5);
+  }
+
+  // Sombra interna em camadas: a arte parece afundada sob a chapa.
+  const camadas: [number, number][] = [
+    [30, 0.2],
+    [18, 0.16],
+    [8, 0.14],
+  ];
+  ctx.save();
+  camadas.forEach(([espessura, alpha]) => {
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = espessura;
+    ctx.strokeRect(x, y, lado, lado);
+  });
+  ctx.restore();
+  ctx.restore();
+
+  // Cantoneiras discretas sobre a arte
+  const braco = 22;
+  ctx.save();
+  ctx.globalAlpha = 0.7;
+  ctx.strokeStyle = paleta.acento;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(x, y + braco);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x + braco, y);
+  ctx.moveTo(x + lado - braco, y);
+  ctx.lineTo(x + lado, y);
+  ctx.lineTo(x + lado, y + braco);
+  ctx.moveTo(x + lado, y + lado - braco);
+  ctx.lineTo(x + lado, y + lado);
+  ctx.lineTo(x + lado - braco, y + lado);
+  ctx.moveTo(x + braco, y + lado);
+  ctx.lineTo(x, y + lado);
+  ctx.lineTo(x, y + lado - braco);
+  ctx.stroke();
+  ctx.restore();
+
+  return usouArte;
+};
+
+/** Nome do item entre dois filetes: discreto, sem placa pesada por cima. */
+const desenharNome = (
+  ctx: CanvasRenderingContext2D,
+  paleta: PaletaDoItem,
+  nome: string,
+  centroX: number,
+  topoY: number,
+  larguraMaxima: number
+) => {
+  const { tamanho, espaco, linhas } = ajustarNome(ctx, nome, larguraMaxima);
+  const alturaLinha = tamanho * 1.34;
+  const altura = linhas.length * alturaLinha;
+
+  desenharFilete(ctx, paleta, centroX, topoY - 32, 440);
+
+  ctx.save();
+  ctx.fillStyle = paleta.titulo;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+  linhas.forEach((linha, indice) => {
+    desenharEspacado(ctx, linha, centroX, topoY + alturaLinha * (indice + 0.5), espaco);
+  });
+  ctx.restore();
+
+  desenharFilete(ctx, paleta, centroX, topoY + altura + 32, 280);
+};
+
+const nomeDoArquivo = (nome: string) => {
+  const apelido = normalizarBusca(nome)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `card-${apelido || 'item'}.png`;
+};
+
+const liberar = (...carregadas: (ImagemCarregada | null)[]) => {
+  carregadas.forEach((carregada) => {
+    if (carregada?.endereco) URL.revokeObjectURL(carregada.endereco);
+  });
+};
+
+/**
+ * Desenha o card inteiro — moldura, arte e nome — na tela que será exibida.
+ * É essa mesma tela que a exportação baixa, então o arquivo sai igual ao card.
+ * Devolve `false` quando o item não trouxe arte legível e o símbolo do sistema
+ * entrou no lugar dela.
+ */
+export async function desenharCardDoItem(tela: HTMLCanvasElement, arte: ArteDoCard): Promise<boolean> {
+  await aguardarFontes();
+  const ctx = tela.getContext('2d');
+  if (!ctx) throw new Error('Não foi possível preparar o desenho do card.');
+
+  const [foto, icone] = await Promise.all([carregarImagem(arte.imagemUrl), carregarIcone(arte.svgDoIcone)]);
+
+  try {
+    const { paleta } = arte;
+    desenharFundo(ctx, paleta, CARD_LARGURA, CARD_ALTURA);
+    desenharMoldura(ctx, paleta, CARD_LARGURA, CARD_ALTURA);
+    const xArte = (CARD_LARGURA - ARTE_LADO) / 2;
+    const usouArte = desenharPalcoDaArte(
+      ctx,
+      paleta,
+      foto?.imagem ?? null,
+      icone?.imagem ?? null,
+      xArte,
+      ARTE_TOPO,
+      ARTE_LADO
+    );
+    desenharNome(ctx, paleta, arte.nome, CARD_LARGURA / 2, NOME_TOPO, NOME_LARGURA);
+    return usouArte;
+  } finally {
+    liberar(foto, icone);
+  }
+}
+
+/** Baixa a própria tela do card: o arquivo é exatamente o que está à vista. */
+export function exportarTelaDoCard(tela: HTMLCanvasElement, nome: string): Promise<string> {
+  const arquivo = nomeDoArquivo(nome);
+  return new Promise<string>((resolver, rejeitar) => {
+    tela.toBlob((blob) => {
+      if (!blob) {
+        rejeitar(new Error('Não foi possível gerar o arquivo do card.'));
+        return;
+      }
+      const endereco = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = endereco;
+      link.download = arquivo;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(endereco), 2000);
+      resolver(arquivo);
+    }, 'image/png');
+  });
+}
